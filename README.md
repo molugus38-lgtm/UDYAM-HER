@@ -33,6 +33,17 @@ UDYAM HER is a complete frontend + backend business-validation platform for wome
 - Market insight filtering and idempotent newsletter subscriptions
 - Zod request validation, rate limits, Helmet headers, ownership checks, and production origin checks
 
+## Project structure
+
+- `src/` — React screens, components, API client, styles, and utilities
+- `server/` — Express API, authentication, SQLite schema, and calculation logic
+- `shared/` — data and financial/projection logic shared by frontend and backend
+- `public/images/` — local visual assets
+- `api/` — Vercel same-origin proxy function
+- `tests/` — API and calculation regression tests
+- `package.json` / `package-lock.json` — runtime and development dependencies
+- `vite.config.js`, `tailwind.config.js`, `postcss.config.js`, `vercel.json` — build and deployment configuration
+
 ## Run the full stack locally
 
 ```bash
@@ -71,6 +82,17 @@ For a plain-HTTP production server, set `COOKIE_SECURE=false` in `.env`. For HTT
 
 > SQLite needs a persistent Node.js host. Vercel static hosting alone is not a persistent database backend; use a persistent Node host or adapt the data layer to a serverless database before deploying to a serverless-only environment.
 
+## Vercel deployment
+
+The repository includes `vercel.json` for the Vite build and `api/[...path].js` for a same-origin API proxy. This supports a flexible two-service deployment:
+
+1. Deploy `server/index.js` to a persistent Node.js host with a writable SQLite database.
+2. In the Vercel project, set `API_PROXY_TARGET` to that backend's **origin only**, for example `https://api.your-domain.com` (do not append `/api`).
+3. Set `NODE_ENV=production`, `COOKIE_SECURE=true`, and the production `ADMIN_EMAIL` / `ADMIN_PASSWORD` values in the backend environment.
+4. Import this Git repository into Vercel. The included configuration uses `npm ci`, `npm run build`, and `dist` as the output directory.
+
+The proxy forwards API requests and session cookies to the configured backend without exposing that backend URL to browser code. Vercel hosting and the proxy do not make SQLite persistent or serverless-compatible; a managed database is required if you want a fully serverless deployment.
+
 ## Configuration
 
 Copy `.env.example` to `.env` and adjust as needed:
@@ -87,6 +109,7 @@ cp .env.example .env
 | `COOKIE_SECURE` | production default | Secure session cookie flag |
 | `ALLOWED_ORIGINS` | empty | Comma-separated allowed frontend origins |
 | `TRUST_PROXY` | `false` | Trust one proxy when deployed behind one |
+| `API_PROXY_TARGET` | empty | Vercel-only backend origin used by the same-origin proxy |
 | `ADMIN_EMAIL` | development demo only | Administrator email; required in production |
 | `ADMIN_PASSWORD` | development demo only | Administrator password; required in production |
 | `ADMIN_NAME` | `Platform Administrator` | Display name for the configured administrator |
