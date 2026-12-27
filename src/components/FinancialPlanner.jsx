@@ -14,7 +14,7 @@ function preview(values) {
   }
 }
 
-export default function FinancialPlanner({ seed = null }) {
+export default function FinancialPlanner({ seed = null, onOpenFull }) {
   const [form, setForm] = useState(DEFAULT_FINANCE)
   const [result, setResult] = useState(() => preview(DEFAULT_FINANCE))
   const [loading, setLoading] = useState(false)
@@ -54,6 +54,7 @@ export default function FinancialPlanner({ seed = null }) {
           <h2 className="text-balance font-headline text-headline-lg-mobile text-light-on-surface md:text-headline-lg">Know your break-even month before spending.</h2>
           <p className="text-pretty font-body text-body-lg text-light-on-surface-variant">Adjust your starting capital, monthly expenses, and expected sales volume to see when your business turns cash-flow positive.</p>
           <div className="mt-gutter-sm flex items-start gap-gutter-sm rounded-md bg-light-tertiary-container p-gutter-md text-light-on-tertiary-container"><Icon name="savings" className="h-5 w-5 shrink-0" /><p className="font-body text-body-md"><strong>UDYAM HER Rule of Thumb:</strong> Keep at least 3 months of fixed costs as a cash buffer so early slow weeks never force a premature shutdown.</p></div>
+          {onOpenFull && <button type="button" onClick={onOpenFull} className="inline-flex items-center justify-center gap-2 self-start rounded-full bg-light-primary px-gutter-lg py-3 font-body text-label-lg text-light-on-primary transition hover:-translate-y-0.5 hover:opacity-95">Open Financial Planning &amp; Projections<Icon name="arrow_up_right" className="h-4 w-4" /></button>}
           <p className="font-body text-label-sm text-light-on-surface-variant" aria-live="polite">{loading ? 'Updating with the API…' : error ? error : 'Live calculation · values in Indian rupees'}</p>
         </div>
 

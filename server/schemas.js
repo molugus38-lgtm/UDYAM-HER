@@ -25,6 +25,17 @@ export const financialSchema = z.object({
   monthlyOrders: z.coerce.number().int().min(0).max(10000000),
 })
 
+export const projectionSchema = z.object({
+  startingCapital: money(0, 100000000),
+  monthlyFixedCosts: money(0, 10000000),
+  averageOrderValue: money(1, 10000000),
+  unitCost: money(0, 10000000),
+  monthlyOrders: z.coerce.number().int().min(0).max(10000000),
+  monthlyGrowth: z.coerce.number().min(-50).max(100).default(5),
+  monthlyCostInflation: z.coerce.number().min(0).max(30).default(3),
+  projectionMonths: z.coerce.number().int().min(6).max(24).default(12),
+})
+
 export const registerSchema = z.object({
   name: text(2, 80),
   email: z.string().trim().toLowerCase().email('Enter a valid email address').max(254),
@@ -34,6 +45,7 @@ export const registerSchema = z.object({
 export const loginSchema = z.object({
   email: z.string().trim().toLowerCase().email('Enter a valid email address').max(254),
   password: z.string().min(1).max(72),
+  remember: z.boolean().optional().default(true),
 })
 
 export const newsletterSchema = z.object({

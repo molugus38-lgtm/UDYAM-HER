@@ -5,11 +5,12 @@ import express from 'express'
 import cookieParser from 'cookie-parser'
 import helmet from 'helmet'
 import { rateLimit } from 'express-rate-limit'
-import { createAuthRouter, createSessionMiddleware, ownedIdea, ownedIdeas } from './auth.js'
+import { createAuthRouter, createSessionMiddleware, isAdminUser, ownedIdea, ownedIdeas, resolveAdminCredentials } from './auth.js'
 import { MARKET_INSIGHTS, SAMPLE_IDEAS } from './data.js'
 import { serializeIdea } from './db.js'
+import { buildProjections } from './projections.js'
 import { buildValidation, calculateFinancial } from './validation.js'
-import { checklistSchema, financialSchema, newsletterSchema, parseBody, validationInputSchema } from './schemas.js'
+import { checklistSchema, financialSchema, newsletterSchema, parseBody, projectionSchema, validationInputSchema } from './schemas.js'
 
 const jsonBody = (res, status, payload) => res.status(status).json(payload)
 
@@ -38,8 +39,9 @@ function ideaValues(idea, id, req, report, checklist) {
   ]
 }
 
-export function createApp({ db, staticDir = resolve('dist'), production = process.env.NODE_ENV === 'production' } = {}) {
+export function createApp({ db, staticDir = resolve('dist'), production = process.env.NODE_ENV === 'production', adminCredentials } = {}) {
   if (!db) throw new Error('A database instance is required')
+  const resolvedAdminCredentials = adminCredentials === undefined ? resolveAdminCredentials(process.env, production) : adminCredentials
   const app = express()
   app.disable('x-powered-by')
   app.set('trust proxy', process.env.TRUST_PROXY === 'true' ? 1 : false)
@@ -70,7 +72,7 @@ export function createApp({ db, staticDir = resolve('dist'), production = proces
   app.use('/api', originGuard)
   const sessionMiddleware = createSessionMiddleware(db)
   app.use('/api', (req, res, next) => {
-    const needsSession = req.path.startsWith('/auth/') || req.path.startsWith('/ideas') || (req.method === 'POST' && req.path === '/validations')
+    const needsSession = req.path.startsWith('/auth/') || req.path.startsWith('/ideas') || req.path.startsWith('/admin') || (req.method === 'POST' && req.path === '/validations')
     return needsSession ? sessionMiddleware(req, res, next) : next()
   })
 
@@ -103,7 +105,30 @@ export function createApp({ db, staticDir = resolve('dist'), production = proces
     message: { message: 'Too many subscription attempts. Please try again later.' },
   })
 
-  app.use('/api/auth', authLimiter, createAuthRouter(db))
+  app.use('/api/auth', authLimiter, createAuthRouter(db, { credentials: resolvedAdminCredentials }))
+
+  const requireAdmin = (req, res, next) => {
+    if (!isAdminUser(req.user, resolvedAdminCredentials)) {
+      return jsonBody(res, 403, { message: 'Administrator access is required for this workspace.' })
+    }
+    next()
+  }
+
+  app.get('/api/admin/overview', requireAdmin, (req, res) => {
+    const count = (sql) => db.prepare(sql).get().count
+    const recentIdeas = db.prepare('SELECT id, name, category, city, updated_at FROM ideas ORDER BY updated_at DESC LIMIT 8').all()
+      .map((idea) => ({ id: idea.id, name: idea.name, category: idea.category, city: idea.city, updatedAt: idea.updated_at }))
+    res.json({
+      stats: {
+        founders: count("SELECT COUNT(*) AS count FROM users WHERE role = 'founder'"),
+        admins: count("SELECT COUNT(*) AS count FROM users WHERE role = 'admin'"),
+        ideas: count('SELECT COUNT(*) AS count FROM ideas'),
+        subscribers: count('SELECT COUNT(*) AS count FROM newsletter_subscribers'),
+      },
+      recentIdeas,
+      generatedAt: new Date().toISOString(),
+    })
+  })
 
   app.get('/api/validations/samples', (req, res) => {
     res.json({ ideas: SAMPLE_IDEAS })
@@ -120,6 +145,13 @@ export function createApp({ db, staticDir = resolve('dist'), production = proces
     const { data, error } = parseBody(financialSchema, req.body)
     if (error) return res.status(400).json(error)
     const result = calculateFinancial(data)
+    res.json({ result: { ...data, ...result } })
+  })
+
+  app.post('/api/financial/projections', financeLimiter, (req, res) => {
+    const { data, error } = parseBody(projectionSchema, req.body)
+    if (error) return res.status(400).json(error)
+    const result = buildProjections(data)
     res.json({ result: { ...data, ...result } })
   })
 

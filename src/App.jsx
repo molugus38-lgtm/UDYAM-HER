@@ -5,6 +5,8 @@ import Landing from './components/Landing'
 import IdeaForm from './components/IdeaForm'
 import AuthModal from './components/AuthModal'
 import SavedIdeasModal from './components/SavedIdeasModal'
+import FinancialPlanningScreen from './components/FinancialPlanningScreen'
+import AdminDashboard from './components/AdminDashboard'
 import { Modal, Toast } from './components/UI'
 
 export default function App() {
@@ -16,6 +18,7 @@ export default function App() {
   const [samplesError, setSamplesError] = useState('')
   const [ideaForm, setIdeaForm] = useState({ open: false, initial: null })
   const [authOpen, setAuthOpen] = useState(false)
+  const [screen, setScreen] = useState('home')
   const [savedOpen, setSavedOpen] = useState(false)
   const [legal, setLegal] = useState(null)
   const [financeSeed, setFinanceSeed] = useState(null)
@@ -72,13 +75,15 @@ export default function App() {
 
   const handleAuthenticated = async (nextUser) => {
     setUser(nextUser)
-    try { await refreshIdeas(); notify(`Welcome, ${nextUser.name}. Your workspace is ready.`) } catch (error) { notify(error.message) }
+    setScreen(nextUser.role === 'admin' ? 'admin' : 'home')
+    try { await refreshIdeas(); notify(nextUser.role === 'admin' ? 'Administrator workspace is ready.' : `Welcome, ${nextUser.name}. Your workspace is ready.`) } catch (error) { notify(error.message) }
   }
 
   const handleLogout = async () => {
     try {
       await api.post('/api/auth/logout', {})
       setUser(null)
+      setScreen('home')
       setSavedIdeas([])
       setActiveIdea(SAMPLE_IDEAS[0])
       notify('You have been signed out.')
@@ -115,6 +120,8 @@ export default function App() {
       startingCapital: idea.startingCapital,
       monthlyFixedCosts: idea.monthlyFixedCosts,
       profitPerOrder: idea.averageOrderValue - idea.unitCost,
+      averageOrderValue: idea.averageOrderValue,
+      unitCost: idea.unitCost,
       monthlyOrders: idea.monthlyOrders,
     })
     window.setTimeout(() => document.getElementById('financial-planning')?.scrollIntoView({ behavior: 'smooth' }), 100)
@@ -134,15 +141,22 @@ export default function App() {
 
   return (
     <>
-      <Landing
-        user={user} samples={samples} activeIdea={activeIdea} savedIdeas={savedIdeas}
-        onValidate={openValidation} onAuth={() => setAuthOpen(true)} onLogout={handleLogout}
-        onOpenSaved={() => setSavedOpen(true)} onSelectIdea={handleSelect}
-        onToggleChecklist={handleToggleChecklist} onSimulate={handleSimulate}
-        onEditIdea={(idea) => setIdeaForm({ open: true, initial: idea })}
-        onRetrySamples={loadSamples} samplesLoading={samplesLoading} samplesError={samplesError}
-        financeSeed={financeSeed} onLegal={setLegal}
-      />
+      {screen === 'finance' ? (
+        <FinancialPlanningScreen seed={financeSeed} user={user} onBack={() => setScreen('home')} onLogout={handleLogout} />
+      ) : screen === 'admin' ? (
+        <AdminDashboard user={user} onBack={() => setScreen('home')} onLogout={handleLogout} />
+      ) : (
+        <Landing
+          user={user} samples={samples} activeIdea={activeIdea} savedIdeas={savedIdeas}
+          onValidate={openValidation} onAuth={() => setAuthOpen(true)} onLogout={handleLogout}
+          onOpenSaved={() => setSavedOpen(true)} onSelectIdea={handleSelect}
+          onToggleChecklist={handleToggleChecklist} onSimulate={handleSimulate}
+          onEditIdea={(idea) => setIdeaForm({ open: true, initial: idea })}
+          onRetrySamples={loadSamples} samplesLoading={samplesLoading} samplesError={samplesError}
+          financeSeed={financeSeed} onLegal={setLegal}
+          onOpenFinance={() => setScreen('finance')} onOpenAdmin={() => setScreen('admin')}
+        />
+      )}
       <IdeaForm open={ideaForm.open} onClose={closeIdeaForm} onSaved={handleSaved} initialIdea={ideaForm.initial} />
       <AuthModal open={authOpen} onClose={() => setAuthOpen(false)} onAuthenticated={handleAuthenticated} />
       <SavedIdeasModal open={savedOpen} onClose={() => setSavedOpen(false)} ideas={savedIdeas} onSelect={handleSelect} onDelete={handleDelete} onNew={() => { setSavedOpen(false); openValidation() }} />

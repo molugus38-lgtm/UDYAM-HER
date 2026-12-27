@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import request from 'supertest'
 import { createApp } from '../server/app.js'
 import { createDatabase } from '../server/db.js'
+import { DEMO_ADMIN_EMAIL, DEMO_ADMIN_PASSWORD } from '../server/auth.js'
+import { DEFAULT_PROJECTION } from '../shared/projections.js'
 
 const validIdea = {
   name: 'Test Millet Kitchen', tagline: 'Healthy weekly lunches', category: 'Food & D2C', city: 'Pune',
@@ -118,4 +120,64 @@ test('validation rejects incomplete ideas with field errors', async (t) => {
   const response = await agent.post('/api/validations').send({ name: 'x' })
   assert.equal(response.status, 400)
   assert.ok(response.body.fields.length > 0)
+})
+
+test('admin login is role protected and exposes the platform overview', async (t) => {
+  const { agent } = setup(t)
+  assert.equal((await agent.get('/api/auth/config')).body.adminDemo, true)
+  assert.equal((await agent.get('/api/admin/overview')).status, 403)
+  assert.equal((await agent.post('/api/auth/admin/login').send({ email: DEMO_ADMIN_EMAIL, password: 'wrong' })).status, 401)
+  const login = await agent.post('/api/auth/admin/login').send({ email: DEMO_ADMIN_EMAIL, password: DEMO_ADMIN_PASSWORD, remember: false })
+  assert.equal(login.status, 200)
+  assert.equal(login.body.user.role, 'admin')
+  const overview = await agent.get('/api/admin/overview')
+  assert.equal(overview.status, 200)
+  assert.ok(overview.body.stats.founders >= 0)
+  assert.ok(overview.body.stats.admins >= 1)
+  assert.ok(Array.isArray(overview.body.recentIdeas))
+  await agent.post('/api/auth/logout')
+  const founder = await agent.post('/api/auth/register').send({ name: 'Founder Test', email: 'founder-admin-test@example.com', password: 'password123' })
+  assert.equal(founder.body.user.role, 'founder')
+  assert.equal((await agent.get('/api/admin/overview')).status, 403)
+})
+
+test('production app disables the development admin fallback', async (t) => {
+  const db = createDatabase(':memory:')
+  const app = createApp({ db, staticDir: null, production: true })
+  t.after(() => db.close())
+  const agent = request.agent(app)
+  assert.equal((await agent.get('/api/auth/config')).body.adminDemo, false)
+  assert.equal((await agent.post('/api/auth/admin/login').send({ email: DEMO_ADMIN_EMAIL, password: DEMO_ADMIN_PASSWORD })).status, 401)
+})
+
+test('configured admin credentials work without the development demo fallback', async (t) => {
+  const db = createDatabase(':memory:')
+  const app = createApp({
+    db,
+    staticDir: null,
+    production: true,
+    adminCredentials: { email: 'admin@example.com', password: 'StrongAdmin@123', name: 'Test Admin', demo: false },
+  })
+  t.after(() => db.close())
+  const agent = request.agent(app)
+  assert.equal((await agent.get('/api/auth/config')).body.adminDemo, false)
+  const login = await agent.post('/api/auth/admin/login').send({ email: 'admin@example.com', password: 'StrongAdmin@123' })
+  assert.equal(login.status, 200)
+  assert.equal(login.body.user.role, 'admin')
+  assert.equal((await agent.get('/api/admin/overview')).status, 200)
+})
+
+test('financial projections return monthly cash flow and validate assumptions', async (t) => {
+  const { agent } = setup(t)
+  const response = await agent.post('/api/financial/projections').send(DEFAULT_PROJECTION)
+  assert.equal(response.status, 200)
+  assert.equal(response.body.result.months.length, 12)
+  assert.equal(response.body.result.months[0].netCashFlow, 36000)
+  assert.equal(response.body.result.breakEvenMonth, 5)
+  assert.equal(response.body.result.endingCashPosition, response.body.result.months.at(-1).cumulativeCashFlow)
+  const sixMonths = await agent.post('/api/financial/projections').send({ ...DEFAULT_PROJECTION, projectionMonths: 6, monthlyGrowth: 0, monthlyCostInflation: 0 })
+  assert.equal(sixMonths.status, 200)
+  assert.equal(sixMonths.body.result.months.length, 6)
+  assert.equal((await agent.post('/api/financial/projections').send({ ...DEFAULT_PROJECTION, projectionMonths: 2 })).status, 400)
+  assert.equal((await agent.post('/api/financial/projections').send({ ...DEFAULT_PROJECTION, monthlyGrowth: 101 })).status, 400)
 })

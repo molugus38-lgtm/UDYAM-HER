@@ -7,11 +7,14 @@ UDYAM HER is a complete frontend + backend business-validation platform for wome
 ### Frontend
 
 - Responsive navbar and mobile drawer
+- Interactive founder sign-in with animated modes, password visibility, remember-me sessions, and field feedback
+- Role-based admin login and a protected platform overview
 - Hero with quick idea intake and local imagery
 - About, How It Works, and Key Features sections
 - Interactive Validation Lab with three sample scenarios
 - Market Insights with API-backed sector filters
 - Financial break-even planner with live sliders
+- Dedicated Financial Planning & Projections screen with scenarios, 6–24 month cash-flow charts, monthly tables, and CSV export
 - Founder Feedback and Success Stories
 - Footer newsletter subscription and legal dialogs
 - Guest/account idea workspaces, editing, deletion, and persistent checklists
@@ -20,11 +23,13 @@ UDYAM HER is a complete frontend + backend business-validation platform for wome
 
 - Express 5 API with SQLite persistence through `better-sqlite3`
 - Secure, hashed, httpOnly cookie sessions
-- Registration, login, logout, and current-user endpoints
+- Registration, founder/admin login, logout, and current-user endpoints
+- Role-based administrator overview with founder, idea, and subscriber metrics
 - Guest workspaces that become account-owned after registration or login
 - Idea creation, listing, detail, editing, checklist updates, and deletion
 - Deterministic validation scoring with category/city benchmarks and financial outputs
 - Financial simulation API, including loss-making scenarios
+- Multi-month projection API with growth, inflation, break-even, and cash-position calculations
 - Market insight filtering and idempotent newsletter subscriptions
 - Zod request validation, rate limits, Helmet headers, ownership checks, and production origin checks
 
@@ -41,6 +46,10 @@ This starts:
 - Express API on `http://localhost:8000`
 
 The browser uses relative `/api` URLs. Vite proxies those requests to the API; no hard-coded backend URL is needed in frontend code.
+
+### Local admin demo
+
+In development, open **Sign in → Admin → Try the local demo admin**. The demo credentials are `admin@udyamher.in` / `Admin@123`; they are only a local evaluation account. Production requires `ADMIN_EMAIL` and `ADMIN_PASSWORD`, and does not enable the demo fallback.
 
 To run the processes separately:
 
@@ -78,6 +87,9 @@ cp .env.example .env
 | `COOKIE_SECURE` | production default | Secure session cookie flag |
 | `ALLOWED_ORIGINS` | empty | Comma-separated allowed frontend origins |
 | `TRUST_PROXY` | `false` | Trust one proxy when deployed behind one |
+| `ADMIN_EMAIL` | development demo only | Administrator email; required in production |
+| `ADMIN_PASSWORD` | development demo only | Administrator password; required in production |
+| `ADMIN_NAME` | `Platform Administrator` | Display name for the configured administrator |
 
 ## API overview
 
@@ -92,10 +104,14 @@ cp .env.example .env
 | PATCH | `/api/ideas/:id/checklist` | Persist checklist completion |
 | DELETE | `/api/ideas/:id` | Delete an owned idea |
 | POST | `/api/auth/register` | Create an account and claim guest ideas |
-| POST | `/api/auth/login` | Sign in |
+| POST | `/api/auth/login` | Founder sign in |
+| POST | `/api/auth/admin/login` | Administrator sign in with role verification |
 | POST | `/api/auth/logout` | Sign out and rotate the session |
-| GET | `/api/auth/me` | Current user or guest state |
+| GET | `/api/auth/me` | Current user or guest state, including role |
+| GET | `/api/auth/config` | Public authentication-mode configuration |
+| GET | `/api/admin/overview` | Protected platform metrics and recent validations |
 | POST | `/api/financial/simulate` | Calculate surplus, buffer, and break-even |
+| POST | `/api/financial/projections` | Calculate 6–24 month cash-flow projections |
 | GET | `/api/market-insights?sector=all` | Market cards; also supports `d2c` and `services` |
 | POST | `/api/newsletter/subscribe` | Subscribe to the founder brief |
 
@@ -120,4 +136,4 @@ npm run build
 npm audit
 ```
 
-The API test suite covers public endpoints, guest CRUD, checklist persistence, cross-session ownership isolation, registration/login ownership, financial profit/loss calculations, newsletter idempotency, and validation errors.
+The API test suite covers public endpoints, guest CRUD, checklist persistence, cross-session ownership isolation, registration/login ownership, role-protected admin access, financial profit/loss calculations, multi-month projections, newsletter idempotency, and validation errors.

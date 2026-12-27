@@ -14,6 +14,7 @@ export function createDatabase(filename = process.env.DATABASE_PATH || resolve('
       name TEXT NOT NULL,
       email TEXT NOT NULL COLLATE NOCASE UNIQUE,
       password_hash TEXT NOT NULL,
+      role TEXT NOT NULL DEFAULT 'founder',
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
@@ -57,6 +58,11 @@ export function createDatabase(filename = process.env.DATABASE_PATH || resolve('
     CREATE INDEX IF NOT EXISTS idx_ideas_user ON ideas(user_id);
     CREATE INDEX IF NOT EXISTS idx_ideas_session ON ideas(session_id);
   `)
+  // Keep existing databases compatible when adding role-based access.
+  const userColumns = db.pragma('table_info(users)')
+  if (!userColumns.some((column) => column.name === 'role')) {
+    db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'founder'")
+  }
   return db
 }
 
