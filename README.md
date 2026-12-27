@@ -42,7 +42,7 @@ UDYAM HER is a complete frontend + backend business-validation platform for wome
 - `api/` — Vercel same-origin proxy function
 - `tests/` — API and calculation regression tests
 - `package.json` / `package-lock.json` — runtime and development dependencies
-- `vite.config.js`, `tailwind.config.js`, `postcss.config.js`, `vercel.json` — build and deployment configuration
+- `vite.config.js`, `tailwind.config.js`, `postcss.config.js`, `vercel.json`, `render.yaml` — build and deployment configuration
 
 ## Run the full stack locally
 
@@ -81,6 +81,18 @@ Express serves `dist/` and the API from the same server on port `8000` (or `PORT
 For a plain-HTTP production server, set `COOKIE_SECURE=false` in `.env`. For HTTPS, leave it enabled. If the frontend and API are on different origins, set `ALLOWED_ORIGINS` to the frontend origin and set `TRUST_PROXY=true` behind a trusted proxy.
 
 > SQLite needs a persistent Node.js host. Vercel static hosting alone is not a persistent database backend; use a persistent Node host or adapt the data layer to a serverless database before deploying to a serverless-only environment.
+
+## Render deployment
+
+The root `render.yaml` defines one Node web service that builds the React app and serves both `dist/` and the Express API. This keeps `/api` and session cookies same-origin. Render supplies `PORT`; the server binds to `0.0.0.0` and checks `/api/health`.
+
+1. Push the branch named by `branch` in `render.yaml` (currently `arena/1f903e4b-mytesting`). After merging to `main`, change that field to `main` if the service should track production.
+2. In Render, choose **New → Blueprint**, connect `molugus38-lgtm/mytesting`, and review the Blueprint before syncing.
+3. The included `1c-2g` plan and 1 GB persistent disk are intentional: Render's free web-service plan cannot retain SQLite data across restarts. Review the plan and disk pricing before creating paid resources.
+4. Provide `ADMIN_EMAIL` and `ADMIN_PASSWORD` when Render prompts for the `sync: false` values, or set them later in the service environment. Do not commit real credentials. Leave `COOKIE_SECURE=true` and `TRUST_PROXY=true` for Render's HTTPS proxy.
+5. Deploy and open the service's `onrender.com` URL. Verify `/api/health`, the home page, sign-in, idea creation, and financial planning before sharing it.
+
+The SQLite file is stored at `/opt/render/project/src/storage/udyam.db` on the attached disk. The disk is only available at runtime; build commands cannot access it.
 
 ## Vercel deployment
 

@@ -1,0 +1,36 @@
+services:
+  - type: web
+    name: udyam-her
+    runtime: node
+    repo: https://github.com/molugus38-lgtm/mytesting.git
+    # Deploy the reviewed session branch first. Change this to main after merge
+    # if the service should track the repository's production branch.
+    branch: arena/1f903e4b-mytesting
+    # SQLite persistence requires a paid service plan and a persistent disk.
+    # Review Render pricing before syncing or creating this service.
+    plan: 1c-2g
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: TRUST_PROXY
+        value: "true"
+      - key: DATABASE_PATH
+        value: /opt/render/project/src/storage/udyam.db
+      # Render prompts for these secret values during initial Blueprint setup.
+      # Never commit real administrator credentials to this file.
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: ADMIN_NAME
+        value: Platform Administrator
+    disk:
+      name: udyam-data
+      mountPath: /opt/render/project/src/storage
+      sizeGB: 1

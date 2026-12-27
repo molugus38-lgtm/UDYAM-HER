@@ -236,7 +236,12 @@ export function createApp({ db, staticDir = resolve('dist'), production = proces
   if (staticDir && existsSync(staticDir)) {
     app.use(express.static(staticDir, { index: false }))
     app.use((req, res, next) => {
-      if (req.method === 'GET' && req.accepts('html')) return res.sendFile('index.html', { root: staticDir })
+      const isAssetPath = req.path.includes('.')
+      // Only navigation requests should receive the SPA shell. Missing scripts,
+      // images, and favicons must return a real 404 instead of HTML.
+      if ((req.method === 'GET' || req.method === 'HEAD') && req.accepts('html') && !isAssetPath) {
+        return res.sendFile('index.html', { root: staticDir })
+      }
       next()
     })
   }
