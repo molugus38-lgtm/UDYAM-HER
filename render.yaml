@@ -9,7 +9,10 @@ services:
     # SQLite persistence requires a paid service plan and a persistent disk.
     # Review Render pricing before syncing or creating this service.
     plan: 1c-2g
-    buildCommand: npm ci --include=dev && npm run build
+    # better-sqlite3 13 ships its Linux binary in the package. Skip npm's
+    # implicit node-gyp rebuild so clean deploys do not need a compiler or
+    # downloadable Node headers; the runtime loads the bundled prebuild.
+    buildCommand: npm ci --include=dev --ignore-scripts && npm run build
     startCommand: npm start
     healthCheckPath: /api/health
     autoDeployTrigger: commit

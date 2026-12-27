@@ -84,7 +84,7 @@ For a plain-HTTP production server, set `COOKIE_SECURE=false` in `.env`. For HTT
 
 ## Render deployment
 
-The root `render.yaml` defines one Node web service that builds the React app and serves both `dist/` and the Express API. This keeps `/api` and session cookies same-origin. Render supplies `PORT`; the server binds to `0.0.0.0` and checks `/api/health`.
+The root `render.yaml` defines one Node web service that builds the React app and serves both `dist/` and the Express API. This keeps `/api` and session cookies same-origin. Render supplies `PORT`; the server binds to `0.0.0.0` and checks `/api/health`. Node.js `>=22.14 <23` is required by the SQLite runtime. The build uses `npm ci --include=dev --ignore-scripts` because `better-sqlite3` 13 includes its platform prebuilt binary; this avoids an unnecessary compiler/header download during clean deploys.
 
 1. Push the branch named by `branch` in `render.yaml` (currently `arena/1f903e4b-mytesting`). After merging to `main`, change that field to `main` if the service should track production.
 2. In Render, choose **New → Blueprint**, connect `molugus38-lgtm/mytesting`, and review the Blueprint before syncing.
