@@ -1,0 +1,87 @@
+import React, { useEffect, useState } from 'react'
+import { api } from '../api'
+import { DEFAULT_FINANCE } from '../data'
+import { formatINR } from '../utils'
+import { Icon } from './UI'
+
+function preview(values) {
+  const monthlySurplus = values.profitPerOrder * values.monthlyOrders - values.monthlyFixedCosts
+  return {
+    ...values,
+    monthlySurplus,
+    recommendedBuffer: values.monthlyFixedCosts * 3,
+    breakevenMonths: monthlySurplus > 0 ? Number((values.startingCapital / monthlySurplus).toFixed(1)) : null,
+  }
+}
+
+export default function FinancialPlanner({ seed = null }) {
+  const [form, setForm] = useState(DEFAULT_FINANCE)
+  const [result, setResult] = useState(() => preview(DEFAULT_FINANCE))
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    if (!seed) return
+    const next = { ...DEFAULT_FINANCE, ...seed }
+    setForm(next)
+    setResult(preview(next))
+  }, [seed])
+
+  useEffect(() => {
+    let active = true
+    setLoading(true)
+    const timer = window.setTimeout(() => {
+      api.post('/api/financial/simulate', form)
+        .then((data) => { if (active) { setResult(data.result); setError('') } })
+        .catch((caught) => { if (active) setError(caught.message) })
+        .finally(() => { if (active) setLoading(false) })
+    }, 250)
+    return () => { active = false; window.clearTimeout(timer) }
+  }, [form])
+
+  const update = (key, value) => {
+    const next = { ...form, [key]: Number(value) }
+    setForm(next)
+    setResult(preview(next))
+    setError('')
+  }
+
+  return (
+    <section id="financial-planning" className="reveal-section mx-auto max-w-7xl px-gutter-md py-16 md:px-gutter-xl md:py-20">
+      <div className="grid grid-cols-1 items-start gap-gutter-xl lg:grid-cols-12">
+        <div className="flex flex-col gap-gutter-md lg:col-span-5">
+          <span className="font-body text-label-sm uppercase tracking-wider text-light-secondary">Financial Planning</span>
+          <h2 className="text-balance font-headline text-headline-lg-mobile text-light-on-surface md:text-headline-lg">Know your break-even month before spending.</h2>
+          <p className="text-pretty font-body text-body-lg text-light-on-surface-variant">Adjust your starting capital, monthly expenses, and expected sales volume to see when your business turns cash-flow positive.</p>
+          <div className="mt-gutter-sm flex items-start gap-gutter-sm rounded-md bg-light-tertiary-container p-gutter-md text-light-on-tertiary-container"><Icon name="savings" className="h-5 w-5 shrink-0" /><p className="font-body text-body-md"><strong>UDYAM HER Rule of Thumb:</strong> Keep at least 3 months of fixed costs as a cash buffer so early slow weeks never force a premature shutdown.</p></div>
+          <p className="font-body text-label-sm text-light-on-surface-variant" aria-live="polite">{loading ? 'Updating with the API…' : error ? error : 'Live calculation · values in Indian rupees'}</p>
+        </div>
+
+        <div className="rounded-xl border border-light-outline-variant bg-light-surface-container-lowest p-gutter-lg shadow-md md:p-gutter-xl lg:col-span-7">
+          <div className="mb-gutter-xl grid grid-cols-1 gap-gutter-lg sm:grid-cols-2">
+            <Range label="Initial Setup Capital" id="calc-capital" value={form.startingCapital} display={formatINR(form.startingCapital)} min={30000} max={800000} onChange={(value) => update('startingCapital', value)} />
+            <Range label="Monthly Fixed Costs" id="calc-fixed" value={form.monthlyFixedCosts} display={formatINR(form.monthlyFixedCosts)} min={5000} max={150000} onChange={(value) => update('monthlyFixedCosts', value)} />
+            <Range label="Avg. Profit per Order" id="calc-price" value={form.profitPerOrder} display={formatINR(form.profitPerOrder)} min={-1000} max={2500} onChange={(value) => update('profitPerOrder', value)} />
+            <Range label="Monthly Orders" id="calc-units" value={form.monthlyOrders} display={String(form.monthlyOrders)} min={30} max={800} onChange={(value) => update('monthlyOrders', value)} />
+          </div>
+          <div className="grid grid-cols-1 gap-gutter-md rounded-md border border-light-outline-variant bg-light-surface-container-low p-gutter-lg sm:grid-cols-3" aria-live="polite">
+            <Output label="Monthly Net Surplus" id="out-surplus" value={formatINR(result.monthlySurplus)} primary />
+            <Output label="Break-Even Timeline" id="out-breakeven" value={result.breakevenMonths === null ? 'Not profitable' : `${Number(result.breakevenMonths).toFixed(1)} mo`} secondary />
+            <Output label="Recommended Buffer" id="out-buffer" value={formatINR(result.recommendedBuffer)} />
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function Range({ label, id, value, display, min, max, onChange }) {
+  const numericValue = Number(value)
+  const actualMin = Math.min(min, numericValue)
+  const actualMax = Math.max(max, numericValue)
+  return <div><div className="mb-1 flex justify-between gap-3"><label htmlFor={id} className="font-body text-label-lg text-light-on-surface">{label}</label><span id={`val-${id.replace('calc-', '')}`} className="font-mono text-mono-md tabular-nums text-light-primary">{display}</span></div><input id={id} type="range" min={actualMin} max={actualMax} step={1} value={numericValue} onChange={(event) => onChange(event.target.value)} className="range-input" /></div>
+}
+
+function Output({ label, id, value, primary = false, secondary = false }) {
+  return <div><p className="font-body text-label-sm text-light-on-surface-variant">{label}</p><p id={id} className={`mt-1 font-mono text-mono-lg tabular-nums ${primary ? 'text-light-primary' : secondary ? 'text-light-secondary' : 'text-light-on-surface'}`}>{value}</p></div>
+}

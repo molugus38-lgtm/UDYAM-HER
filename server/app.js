@@ -1,0 +1,225 @@
+import { randomUUID } from 'node:crypto'
+import { existsSync } from 'node:fs'
+import { resolve } from 'node:path'
+import express from 'express'
+import cookieParser from 'cookie-parser'
+import helmet from 'helmet'
+import { rateLimit } from 'express-rate-limit'
+import { createAuthRouter, createSessionMiddleware, ownedIdea, ownedIdeas } from './auth.js'
+import { MARKET_INSIGHTS, SAMPLE_IDEAS } from './data.js'
+import { serializeIdea } from './db.js'
+import { buildValidation, calculateFinancial } from './validation.js'
+import { checklistSchema, financialSchema, newsletterSchema, parseBody, validationInputSchema } from './schemas.js'
+
+const jsonBody = (res, status, payload) => res.status(status).json(payload)
+
+function originGuard(req, res, next) {
+  if (process.env.NODE_ENV !== 'production' || !['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) return next()
+  const origin = req.get('origin')
+  if (!origin) return next()
+  const allowed = new Set([
+    `${req.protocol}://${req.get('host')}`,
+    ...(process.env.ALLOWED_ORIGINS || '').split(',').map((value) => value.trim()).filter(Boolean),
+  ])
+  let originHost = ''
+  try { originHost = new URL(origin).host } catch { /* handled below */ }
+  if (!allowed.has(origin) && originHost !== req.get('host')) {
+    return jsonBody(res, 403, { message: 'This origin is not allowed to modify data.' })
+  }
+  next()
+}
+
+function ideaValues(idea, id, req, report, checklist) {
+  const now = new Date().toISOString()
+  return [
+    id, req.user?.id || null, req.session.id, idea.name, idea.tagline || '', idea.category, idea.city,
+    idea.description, idea.targetCustomer, idea.startingCapital, idea.monthlyFixedCosts,
+    idea.averageOrderValue, idea.unitCost, idea.monthlyOrders, JSON.stringify(report), JSON.stringify(checklist), now, now,
+  ]
+}
+
+export function createApp({ db, staticDir = resolve('dist'), production = process.env.NODE_ENV === 'production' } = {}) {
+  if (!db) throw new Error('A database instance is required')
+  const app = express()
+  app.disable('x-powered-by')
+  app.set('trust proxy', process.env.TRUST_PROXY === 'true' ? 1 : false)
+
+  app.use(helmet({
+    contentSecurityPolicy: production ? {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        fontSrc: ["'self'", 'data:'],
+        imgSrc: ["'self'", 'data:'],
+        connectSrc: ["'self'"],
+        frameAncestors: ["'self'", 'https://*.e2b.app'],
+      },
+    } : false,
+    crossOriginResourcePolicy: false,
+    crossOriginEmbedderPolicy: false,
+    frameguard: false,
+  }))
+  app.use(express.json({ limit: '32kb' }))
+  app.use(cookieParser())
+
+  app.get('/api/health', (req, res) => {
+    res.json({ status: 'ok', database: 'connected', timestamp: new Date().toISOString() })
+  })
+
+  app.use('/api', originGuard)
+  const sessionMiddleware = createSessionMiddleware(db)
+  app.use('/api', (req, res, next) => {
+    const needsSession = req.path.startsWith('/auth/') || req.path.startsWith('/ideas') || (req.method === 'POST' && req.path === '/validations')
+    return needsSession ? sessionMiddleware(req, res, next) : next()
+  })
+
+  const authLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 20,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: { message: 'Too many authentication attempts. Please try again later.' },
+  })
+  const validationLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 30,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: { message: 'Too many validations. Please try again later.' },
+  })
+  const financeLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    limit: 120,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: { message: 'Too many simulations. Please try again in a minute.' },
+  })
+  const newsletterLimiter = rateLimit({
+    windowMs: 60 * 60 * 1000,
+    limit: 10,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: { message: 'Too many subscription attempts. Please try again later.' },
+  })
+
+  app.use('/api/auth', authLimiter, createAuthRouter(db))
+
+  app.get('/api/validations/samples', (req, res) => {
+    res.json({ ideas: SAMPLE_IDEAS })
+  })
+
+  app.get('/api/market-insights', (req, res) => {
+    const sector = String(req.query.sector || 'all')
+    if (!['all', 'd2c', 'services'].includes(sector)) return jsonBody(res, 400, { message: 'Unknown sector filter.' })
+    const insights = sector === 'all' ? MARKET_INSIGHTS : MARKET_INSIGHTS.filter((item) => item.sector === sector)
+    res.json({ insights })
+  })
+
+  app.post('/api/financial/simulate', financeLimiter, (req, res) => {
+    const { data, error } = parseBody(financialSchema, req.body)
+    if (error) return res.status(400).json(error)
+    const result = calculateFinancial(data)
+    res.json({ result: { ...data, ...result } })
+  })
+
+  app.post('/api/newsletter/subscribe', newsletterLimiter, (req, res) => {
+    const { data, error } = parseBody(newsletterSchema, req.body)
+    if (error) return res.status(400).json(error)
+    const existing = db.prepare('SELECT id FROM newsletter_subscribers WHERE email = ?').get(data.email)
+    if (!existing) {
+      db.prepare('INSERT INTO newsletter_subscribers (id, email) VALUES (?, ?)').run(randomUUID(), data.email)
+    }
+    res.status(existing ? 200 : 201).json({
+      message: 'Subscribed! Watch your inbox this Monday.',
+      alreadySubscribed: Boolean(existing),
+    })
+  })
+
+  app.post('/api/validations', validationLimiter, (req, res) => {
+    const { data, error } = parseBody(validationInputSchema, req.body)
+    if (error) return res.status(400).json(error)
+    const { report, checklist } = buildValidation(data)
+    const id = randomUUID()
+    db.prepare(`INSERT INTO ideas (
+      id, user_id, session_id, name, tagline, category, city, description, target_customer,
+      starting_capital, monthly_fixed_costs, average_order_value, unit_cost, monthly_orders,
+      report_json, checklist_json, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(...ideaValues(data, id, req, report, checklist))
+    res.status(201).json({ idea: serializeIdea(db.prepare('SELECT * FROM ideas WHERE id = ?').get(id)) })
+  })
+
+  app.get('/api/ideas', (req, res) => {
+    res.json({ ideas: ownedIdeas(db, req).map(serializeIdea) })
+  })
+
+  app.get('/api/ideas/:id', (req, res) => {
+    const idea = ownedIdea(db, req, req.params.id)
+    if (!idea) return jsonBody(res, 404, { message: 'Idea not found.' })
+    res.json({ idea: serializeIdea(idea) })
+  })
+
+  app.patch('/api/ideas/:id/checklist', (req, res) => {
+    const idea = ownedIdea(db, req, req.params.id)
+    if (!idea) return jsonBody(res, 404, { message: 'Idea not found.' })
+    const { data, error } = parseBody(checklistSchema, req.body)
+    if (error) return res.status(400).json(error)
+    const updates = new Map(data.checklist.map((item) => [item.id, item.completed]))
+    const checklist = JSON.parse(idea.checklist_json).map((task) => updates.has(task.id) ? { ...task, completed: updates.get(task.id) } : task)
+    db.prepare("UPDATE ideas SET checklist_json = ?, updated_at = ? WHERE id = ?")
+      .run(JSON.stringify(checklist), new Date().toISOString(), idea.id)
+    res.json({ idea: serializeIdea(db.prepare('SELECT * FROM ideas WHERE id = ?').get(idea.id)) })
+  })
+
+  app.patch('/api/ideas/:id', (req, res) => {
+    const idea = ownedIdea(db, req, req.params.id)
+    if (!idea) return jsonBody(res, 404, { message: 'Idea not found.' })
+    const { data, error } = parseBody(validationInputSchema, req.body)
+    if (error) return res.status(400).json(error)
+    const { report, checklist: generatedChecklist } = buildValidation(data)
+    const previous = JSON.parse(idea.checklist_json)
+    const completion = new Map(previous.map((task) => [task.id, task.completed]))
+    const checklist = generatedChecklist.map((task) => ({ ...task, completed: completion.get(task.id) || false }))
+    const now = new Date().toISOString()
+    db.prepare(`UPDATE ideas SET
+      name = ?, tagline = ?, category = ?, city = ?, description = ?, target_customer = ?,
+      starting_capital = ?, monthly_fixed_costs = ?, average_order_value = ?, unit_cost = ?, monthly_orders = ?,
+      report_json = ?, checklist_json = ?, updated_at = ? WHERE id = ?`)
+      .run(data.name, data.tagline || '', data.category, data.city, data.description, data.targetCustomer,
+        data.startingCapital, data.monthlyFixedCosts, data.averageOrderValue, data.unitCost, data.monthlyOrders,
+        JSON.stringify(report), JSON.stringify(checklist), now, idea.id)
+    res.json({ idea: serializeIdea(db.prepare('SELECT * FROM ideas WHERE id = ?').get(idea.id)) })
+  })
+
+  app.delete('/api/ideas/:id', (req, res) => {
+    const idea = ownedIdea(db, req, req.params.id)
+    if (!idea) return jsonBody(res, 404, { message: 'Idea not found.' })
+    db.prepare('DELETE FROM ideas WHERE id = ?').run(idea.id)
+    res.status(204).end()
+  })
+
+  app.use('/api', (req, res) => jsonBody(res, 404, { message: 'API route not found.' }))
+
+  if (staticDir && existsSync(staticDir)) {
+    app.use(express.static(staticDir, { index: false }))
+    app.use((req, res, next) => {
+      if (req.method === 'GET' && req.accepts('html')) return res.sendFile('index.html', { root: staticDir })
+      next()
+    })
+  }
+
+  app.use((req, res) => {
+    if (req.path.startsWith('/api/')) return jsonBody(res, 404, { message: 'API route not found.' })
+    res.status(404).send('UDYAM HER frontend build not found. Run npm run build first.')
+  })
+
+  app.use((error, req, res, next) => {
+    if (res.headersSent) return next(error)
+    if (error?.type === 'entity.parse.failed') return jsonBody(res, 400, { message: 'Invalid JSON body.' })
+    console.error(error)
+    res.status(500).json({ message: 'Something went wrong. Please try again.' })
+  })
+
+  return app
+}

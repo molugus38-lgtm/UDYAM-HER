@@ -1,0 +1,41 @@
+{
+  "name": "udyam-her",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -k -n API,WEB -c magenta,cyan \"node --watch server/index.js\" \"vite --host 0.0.0.0 --port 5173\"",
+    "dev:api": "node --watch server/index.js",
+    "dev:web": "vite --host 0.0.0.0 --port 5173",
+    "build": "vite build",
+    "start": "node server/index.js",
+    "preview": "node server/index.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "@fontsource/playfair-display": "^6.0.1",
+    "@fontsource/raleway": "^6.0.1",
+    "@fontsource/spline-sans-mono": "^6.0.1",
+    "bcryptjs": "^3.0.3",
+    "better-sqlite3": "^13.2.0",
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "framer-motion": "^11.3.8",
+    "helmet": "^9.0.0",
+    "lucide-react": "^0.408.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.4.0",
+    "autoprefixer": "^10.4.19",
+    "concurrently": "^10.1.0",
+    "postcss": "^8.4.39",
+    "supertest": "^7.3.2",
+    "tailwindcss": "^3.4.6",
+    "vite": "^8.4.6"
+  }
+}

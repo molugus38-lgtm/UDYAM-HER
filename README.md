@@ -1,1 +1,123 @@
-# mytesting
+# UDYAM HER
+
+UDYAM HER is a complete frontend + backend business-validation platform for women entrepreneurs. The React interface preserves the attached UDYAM HER design: warm cream surfaces, lavender/coral accents, Playfair Display headlines, Raleway body text, Spline Sans Mono metrics, and all of the original page sections.
+
+## What is included
+
+### Frontend
+
+- Responsive navbar and mobile drawer
+- Hero with quick idea intake and local imagery
+- About, How It Works, and Key Features sections
+- Interactive Validation Lab with three sample scenarios
+- Market Insights with API-backed sector filters
+- Financial break-even planner with live sliders
+- Founder Feedback and Success Stories
+- Footer newsletter subscription and legal dialogs
+- Guest/account idea workspaces, editing, deletion, and persistent checklists
+
+### Backend
+
+- Express 5 API with SQLite persistence through `better-sqlite3`
+- Secure, hashed, httpOnly cookie sessions
+- Registration, login, logout, and current-user endpoints
+- Guest workspaces that become account-owned after registration or login
+- Idea creation, listing, detail, editing, checklist updates, and deletion
+- Deterministic validation scoring with category/city benchmarks and financial outputs
+- Financial simulation API, including loss-making scenarios
+- Market insight filtering and idempotent newsletter subscriptions
+- Zod request validation, rate limits, Helmet headers, ownership checks, and production origin checks
+
+## Run the full stack locally
+
+```bash
+npm install
+npm run dev
+```
+
+This starts:
+
+- React/Vite on `http://localhost:5173`
+- Express API on `http://localhost:8000`
+
+The browser uses relative `/api` URLs. Vite proxies those requests to the API; no hard-coded backend URL is needed in frontend code.
+
+To run the processes separately:
+
+```bash
+npm run dev:api
+npm run dev:web
+```
+
+## Production build
+
+```bash
+npm run build
+npm start
+```
+
+Express serves `dist/` and the API from the same server on port `8000` (or `PORT`). A writable database directory is required. The default database is `data/udyam.db`; it is ignored by Git.
+
+For a plain-HTTP production server, set `COOKIE_SECURE=false` in `.env`. For HTTPS, leave it enabled. If the frontend and API are on different origins, set `ALLOWED_ORIGINS` to the frontend origin and set `TRUST_PROXY=true` behind a trusted proxy.
+
+> SQLite needs a persistent Node.js host. Vercel static hosting alone is not a persistent database backend; use a persistent Node host or adapt the data layer to a serverless database before deploying to a serverless-only environment.
+
+## Configuration
+
+Copy `.env.example` to `.env` and adjust as needed:
+
+```bash
+cp .env.example .env
+```
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `PORT` | `8000` | Express API/port |
+| `DATABASE_PATH` | `./data/udyam.db` | SQLite file, or `:memory:` for tests |
+| `NODE_ENV` | `development` | Enables production security behavior |
+| `COOKIE_SECURE` | production default | Secure session cookie flag |
+| `ALLOWED_ORIGINS` | empty | Comma-separated allowed frontend origins |
+| `TRUST_PROXY` | `false` | Trust one proxy when deployed behind one |
+
+## API overview
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| GET | `/api/health` | Service and database health |
+| GET | `/api/validations/samples` | Three illustrative sample scenarios |
+| POST | `/api/validations` | Validate and save an idea |
+| GET | `/api/ideas` | List the current guest/account workspace |
+| GET | `/api/ideas/:id` | Read an owned idea |
+| PATCH | `/api/ideas/:id` | Edit inputs and regenerate a report |
+| PATCH | `/api/ideas/:id/checklist` | Persist checklist completion |
+| DELETE | `/api/ideas/:id` | Delete an owned idea |
+| POST | `/api/auth/register` | Create an account and claim guest ideas |
+| POST | `/api/auth/login` | Sign in |
+| POST | `/api/auth/logout` | Sign out and rotate the session |
+| GET | `/api/auth/me` | Current user or guest state |
+| POST | `/api/financial/simulate` | Calculate surplus, buffer, and break-even |
+| GET | `/api/market-insights?sector=all` | Market cards; also supports `d2c` and `services` |
+| POST | `/api/newsletter/subscribe` | Subscribe to the founder brief |
+
+## Validation inputs
+
+The idea form collects the concept, category, city, target customer, starting capital, fixed costs, average order value, cost per order, and expected monthly orders. The API validates every field and returns a report containing:
+
+- Feasibility score and verdict
+- Demand, margin, and competitive whitespace pillars
+- Starting-capital and break-even summaries
+- A recommended next move
+- Compliance/licensing reminders
+- A persistent pre-investment checklist
+
+The included engine uses transparent deterministic benchmarks and is suitable for demos. It is not a substitute for professional financial, tax, or legal advice.
+
+## Tests
+
+```bash
+npm test
+npm run build
+npm audit
+```
+
+The API test suite covers public endpoints, guest CRUD, checklist persistence, cross-session ownership isolation, registration/login ownership, financial profit/loss calculations, newsletter idempotency, and validation errors.
