@@ -96,14 +96,14 @@ The SQLite file is stored at `/opt/render/project/src/storage/udyam.db` on the a
 
 ## Vercel deployment
 
-The repository includes `vercel.json` for the Vite build and `api/[...path].js` for a same-origin API proxy. This supports a flexible two-service deployment:
+The repository includes `vercel.json` for the Vite build and `api/index.js` as a direct serverless Express handler. The frontend and all `/api` routes are deployed together, so browser code continues to use same-origin relative API URLs; `API_PROXY_TARGET` is not required for this deployment. The API rewrite runs before the SPA fallback so nested endpoints such as `/api/auth/login` reach Express instead of returning the frontend HTML.
 
-1. Deploy `server/index.js` to a persistent Node.js host with a writable SQLite database.
-2. In the Vercel project, set `API_PROXY_TARGET` to that backend's **origin only**, for example `https://api.your-domain.com` (do not append `/api`).
-3. Set `NODE_ENV=production`, `COOKIE_SECURE=true`, and the production `ADMIN_EMAIL` / `ADMIN_PASSWORD` values in the backend environment.
-4. Import this Git repository into Vercel. The included configuration uses `npm ci`, `npm run build`, and `dist` as the output directory.
+1. Import `molugus38-lgtm/mytesting` into Vercel and deploy the reviewed branch. The configuration installs dependencies with `npm ci --include=dev --ignore-scripts`, builds with `npm run build`, and uses `dist` as the output directory.
+2. Set `NODE_ENV=production`, `COOKIE_SECURE=true`, and `TRUST_PROXY=true` in the Vercel project environment. The serverless handler defaults `DATABASE_PATH` to `/tmp/udyam-her-vercel.db`.
+3. Optionally set production `ADMIN_EMAIL` and `ADMIN_PASSWORD` in Vercel; no administrator credentials are committed to the repository.
+4. Verify `/api/health`, the home page, registration/login, idea creation, and financial planning on the deployed URL.
 
-The proxy forwards API requests and session cookies to the configured backend without exposing that backend URL to browser code. Vercel hosting and the proxy do not make SQLite persistent or serverless-compatible; a managed database is required if you want a fully serverless deployment.
+**Persistence note:** Vercel serverless `/tmp` storage is ephemeral and is not shared reliably between function instances. SQLite data can therefore disappear after cold starts or redeployments. The included Vercel deployment is suitable for a demo or evaluation; durable multi-instance production data requires a managed database or a persistent Node host such as the included Render configuration. The optional `server/vercel-proxy.js` utility remains available for deployments that use an external persistent backend.
 
 ## Configuration
 

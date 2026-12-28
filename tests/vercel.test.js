@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
-import handler from '../api/[...path].js'
+import handler from '../server/vercel-proxy.js'
+import vercelHandler from '../api/index.js'
 
 function mockResponse() {
   return {
@@ -68,4 +69,29 @@ test('Vercel proxy returns a clear error when the backend is not configured', as
   await handler({ method: 'GET', url: '/api/health', headers: {} }, res)
   assert.equal(res.statusCode, 503)
   assert.match(res.body, /API_PROXY_TARGET/)
+})
+
+test('Vercel Express handler serves health and nested API routes', async (t) => {
+  const previousPath = process.env.DATABASE_PATH
+  const previousEnvironment = process.env.NODE_ENV
+  process.env.DATABASE_PATH = ':memory:'
+  process.env.NODE_ENV = 'test'
+  t.after(() => {
+    restoreEnvironment('DATABASE_PATH', previousPath)
+    restoreEnvironment('NODE_ENV', previousEnvironment)
+  })
+
+  const server = createServer(vercelHandler)
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => new Promise((resolve) => server.close(resolve)))
+  const origin = `http://127.0.0.1:${server.address().port}`
+
+  const health = await fetch(`${origin}/api/health`)
+  assert.equal(health.status, 200)
+  assert.equal((await health.json()).database, 'connected')
+
+  const nested = await fetch(`${origin}/api/not-a-route`)
+  assert.equal(nested.status, 404)
+  assert.match(nested.headers.get('content-type'), /application\/json/)
+  assert.deepEqual(await nested.json(), { message: 'API route not found.' })
 })
