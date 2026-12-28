@@ -29,10 +29,16 @@ test('health, samples and market filters are public', async (t) => {
   assert.equal(samples.status, 200)
   assert.equal(samples.body.ideas.length, 3)
   assert.equal(samples.headers['set-cookie'], undefined)
-  const market = await agent.get('/api/market-insights?sector=services')
-  assert.equal(market.status, 200)
-  assert.equal(market.body.insights.length, 1)
-  assert.equal(market.body.insights[0].sector, 'services')
+  const allMarket = await agent.get('/api/market-insights?sector=all')
+  assert.equal(allMarket.status, 200)
+  assert.equal(allMarket.body.insights.length, 8)
+  for (const sector of ['d2c', 'services', 'crafts', 'wellness', 'b2b', 'other']) {
+    const market = await agent.get(`/api/market-insights?sector=${sector}`)
+    assert.equal(market.status, 200)
+    assert.ok(market.body.insights.length > 0, `${sector} should have at least one illustrative signal`)
+    assert.ok(market.body.insights.every((insight) => insight.sector === sector))
+    assert.ok(market.body.insights.every((insight) => insight.cities.length > 0 && insight.priceRange && insight.capex && insight.targetCustomer && insight.action))
+  }
   assert.equal((await agent.get('/api/market-insights?sector=nope')).status, 400)
 })
 

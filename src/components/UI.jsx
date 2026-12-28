@@ -2,14 +2,14 @@ import React, { useEffect } from 'react'
 import { motion } from 'framer-motion'
 import {
   AlertCircle, ArrowDown, ArrowLeft, ArrowUpRight, BarChart3, Calculator, Check,
-  CheckCircle2, ChevronRight, ClipboardCheck, Flower2, FolderOpen, Lightbulb,
+  CheckCircle2, ChevronRight, ClipboardCheck, FolderOpen, HeartHandshake, Lightbulb,
   LoaderCircle, LogOut, Menu, NotebookPen, Pencil, PiggyBank, Plus, Quote,
   Radar, ShieldCheck, Sparkles, Trash2, UserRound, UsersRound, X, IndianRupee,
 } from 'lucide-react'
 import { cx } from '../utils'
 
 const icons = {
-  spa: Flower2, menu: Menu, lightbulb: Lightbulb, insights: BarChart3,
+  spa: HeartHandshake, menu: Menu, lightbulb: Lightbulb, insights: BarChart3,
   verified_user: ShieldCheck, currency_rupee: IndianRupee, edit_note: NotebookPen,
   analytics: BarChart3, task_alt: CheckCircle2, radar: Radar, calculate: Calculator,
   fact_check: ClipboardCheck, diversity_3: UsersRound, tips_and_updates: Lightbulb,
@@ -28,7 +28,7 @@ export function Icon({ name, className = 'h-5 w-5', ...props }) {
 export function Logo({ light = false, onClick, compact = false }) {
   return (
     <a href="#hero" onClick={(event) => { if (onClick) { event.preventDefault(); onClick() } }} className="flex items-center gap-gutter-sm rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary" aria-label="UDYAM HER home">
-      <span className={cx('inline-flex h-9 w-9 items-center justify-center rounded', light ? 'bg-light-primary-container text-light-primary' : 'bg-light-primary text-light-on-primary')}>
+      <span title="Women entrepreneurs growing together" className={cx('inline-flex h-9 w-9 items-center justify-center rounded', light ? 'bg-light-primary-container text-light-primary' : 'bg-light-primary text-light-on-primary')}>
         <Icon name="spa" className="h-5 w-5" />
       </span>
       <span className={cx('font-headline text-title-lg tracking-tight', compact && 'hidden sm:inline', light ? 'text-light-on-primary' : 'text-light-primary')}>UDYAM HER</span>

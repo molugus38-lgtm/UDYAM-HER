@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import { api } from '../api'
-import { STORIES, TESTIMONIALS } from '../data'
 import { Icon, Logo } from './UI'
+import AboutSection from './AboutSection'
+import FeedbackSection from './FeedbackSection'
+import StoriesSection from './StoriesSection'
 import ValidationLab from './ValidationLab'
 import MarketInsights from './MarketInsights'
 import FinancialPlanner from './FinancialPlanner'
@@ -92,18 +94,7 @@ export default function Landing({
           </div>
         </section>
 
-        <section id="about" role="tabpanel" aria-labelledby="tab-about" tabIndex={0} hidden={activeSection !== 'about'} className="reveal-section border-y border-light-outline-variant bg-light-surface-container-low py-16 md:py-20">
-          <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-gutter-xl px-gutter-md lg:grid-cols-12 md:px-gutter-xl">
-            <div className="order-2 lg:order-1 lg:col-span-5"><div className="overflow-hidden rounded-xl border border-light-outline-variant shadow-sm"><img src="/images/about.jpg" alt="Two Indian women co-founders reviewing market demand charts and product samples together" loading="lazy" className="h-72 w-full object-cover md:h-96" /></div></div>
-            <div className="order-1 flex flex-col gap-gutter-md lg:order-2 lg:col-span-7">
-              <span className="font-body text-label-sm uppercase tracking-wider text-light-secondary">Why UDYAM HER Exists</span>
-              <h2 className="text-balance font-headline text-headline-lg-mobile text-light-on-surface md:text-headline-lg">Great ambitions deserve real numbers, not blind leaps.</h2>
-              <p className="text-pretty font-body text-body-lg text-light-on-surface-variant">Too many first-time founders drain personal savings on inventory, rent, or marketing before knowing whether customers will actually buy at a profitable price.</p>
-              <p className="text-pretty font-body text-body-md text-light-on-surface-variant">UDYAM HER combines localized Indian market intelligence, unit-economics stress testing, and real peer benchmarks into one calm workspace—giving women entrepreneurs the clarity to refine, pivot, or greenlight their venture with confidence.</p>
-              <div className="grid grid-cols-1 gap-gutter-md pt-gutter-sm sm:grid-cols-2"><AboutCard icon="verified_user" title="Zero Jargon" text="Plain-language insights built for action, not MBA spreadsheets." /><AboutCard icon="currency_rupee" title="India-First Data" text="Calibrated for Tier-1, Tier-2, and Tier-3 Indian purchasing power." secondary /></div>
-            </div>
-          </div>
-        </section>
+        <AboutSection hidden={activeSection !== 'about'} onValidate={onValidate} onSectionChange={onSectionChange} />
 
         <section id="how-it-works" role="tabpanel" aria-labelledby="tab-how-it-works" tabIndex={0} hidden={activeSection !== 'how-it-works'} className="reveal-section mx-auto max-w-7xl px-gutter-md py-16 md:px-gutter-xl md:py-20">
           <div className="mb-12 max-w-2xl"><span className="font-body text-label-sm uppercase tracking-wider text-light-tertiary">How It Works</span><h2 className="mt-gutter-xs text-balance font-headline text-headline-lg-mobile text-light-on-surface md:text-headline-lg">From raw idea to a clear launch decision in three steps.</h2></div>
@@ -127,17 +118,12 @@ export default function Landing({
         </section>
 
         <ValidationLab hidden={activeSection !== 'dashboard'} samples={samples} activeIdea={activeIdea} onSelect={onSelectIdea} onToggleChecklist={onToggleChecklist} onSimulate={onSimulate} onEdit={onEditIdea} onOpenSaved={onOpenSaved} savedCount={savedIdeas.length} loading={samplesLoading} error={samplesError} onRetry={onRetrySamples} />
-        <MarketInsights hidden={activeSection !== 'market-insights'} />
-        <FinancialPlanner hidden={activeSection !== 'financial-planning'} seed={financeSeed} onOpenFull={onOpenFinance} />
+        <MarketInsights hidden={activeSection !== 'market-insights'} idea={activeIdea} onSimulate={onSimulate} />
+        <FinancialPlanner hidden={activeSection !== 'financial-planning'} seed={financeSeed} onOpenFull={onOpenFinance} idea={activeIdea} onSimulate={onSimulate} user={user} />
 
-        <section id="feedback" role="tabpanel" aria-labelledby="tab-feedback" tabIndex={0} hidden={activeSection !== 'feedback'} className="reveal-section border-y border-light-outline-variant bg-light-surface-container-low py-16 md:py-20">
-          <div className="mx-auto max-w-7xl px-gutter-md md:px-gutter-xl"><div className="mb-12 max-w-2xl"><span className="font-body text-label-sm uppercase tracking-wider text-light-primary">Founder Feedback</span><h2 className="mt-gutter-xs text-balance font-headline text-headline-lg-mobile text-light-on-surface md:text-headline-lg">Trusted by women building real businesses.</h2></div><div className="grid grid-cols-1 items-stretch gap-gutter-lg md:grid-cols-3">{TESTIMONIALS.map((item) => <blockquote key={item.name} className="flex flex-col justify-between gap-gutter-md rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-gutter-lg"><p className="text-pretty font-body text-body-md text-light-on-surface">{item.quote}</p><footer className="flex items-center justify-between border-t border-light-outline-variant pt-gutter-sm"><div><p className="font-body text-title-md text-light-on-surface">{item.name}</p><p className="font-body text-label-sm text-light-on-surface-variant">{item.role}</p></div><Icon name="format_quote" className="h-5 w-5 text-light-secondary" /></footer></blockquote>)}</div></div>
-        </section>
+        <FeedbackSection hidden={activeSection !== 'feedback'} idea={activeIdea} onValidate={onValidate} onSectionChange={onSectionChange} />
 
-        <section id="stories" role="tabpanel" aria-labelledby="tab-stories" tabIndex={0} hidden={activeSection !== 'stories'} className="reveal-section mx-auto max-w-7xl px-gutter-md py-16 md:px-gutter-xl md:py-20">
-          <div className="mb-12 flex flex-col justify-between gap-gutter-md md:flex-row md:items-end"><div className="max-w-2xl"><span className="font-body text-label-sm uppercase tracking-wider text-light-secondary">Success Stories</span><h2 className="mt-gutter-xs text-balance font-headline text-headline-lg-mobile text-light-on-surface md:text-headline-lg">Validated early. Profitable faster.</h2></div></div>
-          <div className="grid grid-cols-1 items-stretch gap-gutter-lg md:grid-cols-3">{STORIES.map((story) => <StoryCard key={story.name} story={story} />)}</div>
-        </section>
+        <StoriesSection hidden={activeSection !== 'stories'} idea={activeIdea} onValidate={onValidate} onSectionChange={onSectionChange} />
       </main>
       <Footer onLegal={onLegal} onOpenFinance={onOpenFinance} onSectionChange={selectSection} />
     </div>
@@ -146,10 +132,6 @@ export default function Landing({
 
 function TrustMetric({ value, label }) {
   return <div><p className="font-mono text-title-lg tabular-nums text-light-primary md:text-mono-lg">{value}</p><p className="font-body text-label-sm text-light-on-surface-variant">{label}</p></div>
-}
-
-function AboutCard({ icon, title, text, secondary = false }) {
-  return <div className="flex items-start gap-gutter-sm rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-gutter-md"><Icon name={icon} className={`h-5 w-5 ${secondary ? 'text-light-secondary' : 'text-light-primary'}`} /><div><h3 className="font-body text-title-md text-light-on-surface">{title}</h3><p className="font-body text-body-md text-light-on-surface-variant">{text}</p></div></div>
 }
 
 function Step({ number, icon, title, text, tertiary = false, secondary = false }) {
@@ -161,10 +143,6 @@ function Feature({ className = '', badge, title, icon, text, secondary = false, 
   const badgeClass = secondary ? 'bg-light-secondary-container text-light-on-secondary-container' : tertiary ? 'bg-light-tertiary-container text-light-on-tertiary-container' : 'bg-light-tertiary-container text-light-on-tertiary-container'
   const primary = className.includes('bg-light-primary-container')
   return <article className={`flex flex-col justify-between gap-gutter-md rounded-md border border-light-outline-variant ${primary ? '' : 'bg-light-surface-container-lowest'} p-gutter-lg shadow-sm ${className}`}><header className="flex items-start justify-between gap-gutter-md"><div><span className={`mb-gutter-sm inline-block rounded-full px-3 py-1 font-body text-label-sm ${titleLight ? 'bg-light-surface-container-lowest text-light-primary' : badgeClass}`}>{badge}</span><h3 className={`font-body text-title-lg ${titleLight ? 'text-light-on-primary-container' : 'text-light-on-surface'}`}>{title}</h3></div><Icon name={icon} className={`h-7 w-7 ${secondary ? 'text-light-secondary' : tertiary ? 'text-light-tertiary' : 'text-light-primary'}`} /></header><p className="font-body text-body-md text-light-on-surface-variant">{text}</p></article>
-}
-
-function StoryCard({ story }) {
-  return <article className="flex flex-col justify-between overflow-hidden rounded-md border border-light-outline-variant bg-light-surface-container-lowest shadow-sm"><div><img src={story.image} alt={story.alt} loading="lazy" className="h-56 w-full object-cover" /><div className="p-gutter-lg"><span className="mb-gutter-sm inline-block rounded-full bg-light-primary-container px-3 py-1 font-body text-label-sm text-light-primary">{story.category}</span><h3 className="mb-gutter-xs font-headline text-title-lg text-light-on-surface">{story.name}</h3><p className="font-body text-body-md text-light-on-surface-variant">{story.description}</p></div></div><div className="flex items-center justify-between border-t border-light-outline-variant bg-light-surface-container-low px-gutter-lg py-gutter-md"><span className="font-body text-label-sm text-light-on-surface-variant">{story.metricLabel}</span><span className="font-mono text-mono-md font-semibold tabular-nums text-light-primary">{story.metric}</span></div></article>
 }
 
 function Footer({ onLegal, onOpenFinance, onSectionChange }) {

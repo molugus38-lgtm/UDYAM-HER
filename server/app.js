@@ -136,7 +136,7 @@ export function createApp({ db, staticDir = resolve('dist'), production = proces
 
   app.get('/api/market-insights', (req, res) => {
     const sector = String(req.query.sector || 'all')
-    if (!['all', 'd2c', 'services'].includes(sector)) return jsonBody(res, 400, { message: 'Unknown sector filter.' })
+    if (!['all', 'd2c', 'services', 'crafts', 'wellness', 'b2b', 'other'].includes(sector)) return jsonBody(res, 400, { message: 'Unknown sector filter.' })
     const insights = sector === 'all' ? MARKET_INSIGHTS : MARKET_INSIGHTS.filter((item) => item.sector === sector)
     res.json({ insights })
   })
