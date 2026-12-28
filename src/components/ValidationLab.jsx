@@ -9,7 +9,7 @@ const verdictClass = (verdict) => {
   return 'bg-warning-container text-on-warning-container'
 }
 
-export default function ValidationLab({ samples, activeIdea, onSelect, onToggleChecklist, onSimulate, onEdit, onOpenSaved, savedCount = 0, loading = false, error = '', onRetry }) {
+export default function ValidationLab({ samples, activeIdea, onSelect, onToggleChecklist, onSimulate, onEdit, onOpenSaved, savedCount = 0, loading = false, error = '', onRetry, hidden = false }) {
   const [savingTask, setSavingTask] = useState(null)
   const idea = activeIdea || samples[0]
   const report = idea?.report
@@ -21,7 +21,7 @@ export default function ValidationLab({ samples, activeIdea, onSelect, onToggleC
   }
 
   return (
-    <section id="dashboard" className="reveal-section mx-auto max-w-7xl px-gutter-md py-16 md:px-gutter-xl md:py-20">
+    <section id="dashboard" role="tabpanel" aria-labelledby="tab-dashboard" tabIndex={0} hidden={hidden} className="reveal-section mx-auto max-w-7xl px-gutter-md py-16 md:px-gutter-xl md:py-20">
       <div className="mb-10 flex flex-col justify-between gap-gutter-md lg:flex-row lg:items-end">
         <div className="max-w-2xl">
           <span className="font-body text-label-sm uppercase tracking-wider text-light-primary">Interactive Validation Lab</span>

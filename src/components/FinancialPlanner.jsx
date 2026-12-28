@@ -14,7 +14,7 @@ function preview(values) {
   }
 }
 
-export default function FinancialPlanner({ seed = null, onOpenFull }) {
+export default function FinancialPlanner({ seed = null, onOpenFull, hidden = false }) {
   const [form, setForm] = useState(DEFAULT_FINANCE)
   const [result, setResult] = useState(() => preview(DEFAULT_FINANCE))
   const [loading, setLoading] = useState(false)
@@ -47,7 +47,7 @@ export default function FinancialPlanner({ seed = null, onOpenFull }) {
   }
 
   return (
-    <section id="financial-planning" className="reveal-section mx-auto max-w-7xl px-gutter-md py-16 md:px-gutter-xl md:py-20">
+    <section id="financial-planning" role="tabpanel" aria-labelledby="tab-financial-planning" tabIndex={0} hidden={hidden} className="reveal-section mx-auto max-w-7xl px-gutter-md py-16 md:px-gutter-xl md:py-20">
       <div className="grid grid-cols-1 items-start gap-gutter-xl lg:grid-cols-12">
         <div className="flex flex-col gap-gutter-md lg:col-span-5">
           <span className="font-body text-label-sm uppercase tracking-wider text-light-secondary">Financial Planning</span>

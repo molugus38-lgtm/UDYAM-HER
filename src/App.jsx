@@ -8,6 +8,7 @@ import SavedIdeasModal from './components/SavedIdeasModal'
 import FinancialPlanningScreen from './components/FinancialPlanningScreen'
 import AdminDashboard from './components/AdminDashboard'
 import { Modal, Toast } from './components/UI'
+import { SECTION_IDS, sectionFromHash } from './sectionNavigation'
 
 export default function App() {
   const [user, setUser] = useState(null)
@@ -19,12 +20,33 @@ export default function App() {
   const [ideaForm, setIdeaForm] = useState({ open: false, initial: null })
   const [authOpen, setAuthOpen] = useState(false)
   const [screen, setScreen] = useState('home')
+  const [activeSection, setActiveSection] = useState(() => sectionFromHash(window.location.hash))
   const [savedOpen, setSavedOpen] = useState(false)
   const [legal, setLegal] = useState(null)
   const [financeSeed, setFinanceSeed] = useState(null)
   const [toast, setToast] = useState('')
 
   const notify = useCallback((message) => setToast(message), [])
+  const showSection = useCallback((id) => {
+    if (!SECTION_IDS.includes(id)) return
+    setScreen('home')
+    setActiveSection(id)
+    const hash = `#${id}`
+    if (window.location.hash !== hash) window.history.pushState({ section: id }, '', hash)
+  }, [])
+
+  useEffect(() => {
+    const handleLocationChange = () => {
+      setScreen('home')
+      setActiveSection(sectionFromHash(window.location.hash))
+    }
+    window.addEventListener('popstate', handleLocationChange)
+    window.addEventListener('hashchange', handleLocationChange)
+    return () => {
+      window.removeEventListener('popstate', handleLocationChange)
+      window.removeEventListener('hashchange', handleLocationChange)
+    }
+  }, [])
 
   useEffect(() => {
     if (!toast) return undefined
@@ -94,13 +116,13 @@ export default function App() {
     setActiveIdea(idea)
     setSavedIdeas((previous) => [idea, ...previous.filter((item) => item.id !== idea.id)])
     notify(editing ? 'Your validation has been updated.' : 'Your validation workspace is ready.')
-    window.setTimeout(() => document.getElementById('dashboard')?.scrollIntoView({ behavior: 'smooth' }), 100)
+    showSection('dashboard')
   }
 
   const handleSelect = (idea) => {
     setActiveIdea(idea)
     setSavedOpen(false)
-    document.getElementById('dashboard')?.scrollIntoView({ behavior: 'smooth' })
+    showSection('dashboard')
   }
 
   const handleToggleChecklist = async (idea, taskId, completed) => {
@@ -124,7 +146,7 @@ export default function App() {
       unitCost: idea.unitCost,
       monthlyOrders: idea.monthlyOrders,
     })
-    window.setTimeout(() => document.getElementById('financial-planning')?.scrollIntoView({ behavior: 'smooth' }), 100)
+    showSection('financial-planning')
   }
 
   const handleDelete = async (idea) => {
@@ -147,6 +169,7 @@ export default function App() {
         <AdminDashboard user={user} onBack={() => setScreen('home')} onLogout={handleLogout} />
       ) : (
         <Landing
+          activeSection={activeSection} onSectionChange={showSection}
           user={user} samples={samples} activeIdea={activeIdea} savedIdeas={savedIdeas}
           onValidate={openValidation} onAuth={() => setAuthOpen(true)} onLogout={handleLogout}
           onOpenSaved={() => setSavedOpen(true)} onSelectIdea={handleSelect}

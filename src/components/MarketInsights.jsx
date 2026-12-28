@@ -15,7 +15,7 @@ const tone = {
   success: 'bg-success-container text-on-success-container',
 }
 
-export default function MarketInsights() {
+export default function MarketInsights({ hidden = false }) {
   const [sector, setSector] = useState('all')
   const [insights, setInsights] = useState(MARKET_INSIGHTS)
   const [loading, setLoading] = useState(true)
@@ -32,7 +32,7 @@ export default function MarketInsights() {
   }, [sector])
 
   return (
-    <section id="market-insights" className="reveal-section border-y border-light-outline-variant bg-light-primary-container py-16 md:py-20">
+    <section id="market-insights" role="tabpanel" aria-labelledby="tab-market-insights" tabIndex={0} hidden={hidden} className="reveal-section border-y border-light-outline-variant bg-light-primary-container py-16 md:py-20">
       <div className="mx-auto max-w-7xl px-gutter-md md:px-gutter-xl">
         <div className="mb-10 flex flex-col justify-between gap-gutter-md md:flex-row md:items-end">
           <div className="max-w-2xl"><span className="font-body text-label-sm uppercase tracking-wider text-light-primary">Market Insights</span><h2 className="mt-gutter-xs text-balance font-headline text-headline-lg-mobile text-light-on-primary-container md:text-headline-lg">Where women-led demand is growing fastest in 2026.</h2></div>
