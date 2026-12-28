@@ -25,13 +25,13 @@ export function Icon({ name, className = 'h-5 w-5', ...props }) {
   return <Component className={className} aria-hidden="true" {...props} />
 }
 
-export function Logo({ light = false, onClick }) {
+export function Logo({ light = false, onClick, compact = false }) {
   return (
     <a href="#hero" onClick={(event) => { if (onClick) { event.preventDefault(); onClick() } }} className="flex items-center gap-gutter-sm rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary" aria-label="UDYAM HER home">
       <span className={cx('inline-flex h-9 w-9 items-center justify-center rounded', light ? 'bg-light-primary-container text-light-primary' : 'bg-light-primary text-light-on-primary')}>
         <Icon name="spa" className="h-5 w-5" />
       </span>
-      <span className={cx('font-headline text-title-lg tracking-tight', light ? 'text-light-on-primary' : 'text-light-primary')}>UDYAM HER</span>
+      <span className={cx('font-headline text-title-lg tracking-tight', compact && 'hidden sm:inline', light ? 'text-light-on-primary' : 'text-light-primary')}>UDYAM HER</span>
     </a>
   )
 }

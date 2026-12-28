@@ -8,25 +8,15 @@ import MarketInsights from './MarketInsights'
 import FinancialPlanner from './FinancialPlanner'
 import { SECTION_TABS } from '../sectionNavigation'
 
-const navItems = [
-  ['About', 'about'], ['How It Works', 'how-it-works'], ['Validation Lab', 'dashboard'],
-  ['Market Insights', 'market-insights'], ['Financials', 'financial-planning'], ['Stories', 'stories'],
-]
-
 export default function Landing({
   activeSection, onSectionChange,
   user, samples, activeIdea, savedIdeas, onValidate, onAuth, onLogout, onOpenSaved,
   onSelectIdea, onToggleChecklist, onSimulate, onEditIdea, onRetrySamples,
   samplesLoading, samplesError, financeSeed, onLegal, onOpenFinance, onOpenAdmin,
 }) {
-  const [menuOpen, setMenuOpen] = useState(false)
   const [quickIdea, setQuickIdea] = useState('')
   const tabListRef = useRef(null)
-  const closeMenu = () => setMenuOpen(false)
-  const selectSection = (id) => {
-    onSectionChange(id)
-    closeMenu()
-  }
+  const selectSection = (id) => onSectionChange(id)
   const handleTabKeyDown = (event) => {
     const currentIndex = SECTION_TABS.findIndex(([id]) => id === activeSection)
     let nextIndex
@@ -53,33 +43,32 @@ export default function Landing({
 
   return (
     <div className="flex min-h-screen flex-col bg-light-surface font-body text-light-on-surface antialiased">
-      <header className="sticky top-0 z-40 border-b border-light-outline-variant bg-light-surface">
-        <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-gutter-md px-gutter-md md:px-gutter-xl">
-          <Logo onClick={() => selectSection('hero')} />
-          <nav aria-label="Primary navigation" className="hidden items-center gap-gutter-lg lg:flex">
-            {navItems.map(([label, id]) => <a key={id} href={`#${id}`} onClick={(event) => { event.preventDefault(); selectSection(id) }} className="font-body text-label-lg text-light-on-surface-variant transition-colors duration-state-change hover:text-light-primary">{label}</a>)}
+      <header className="sticky top-0 z-40 border-b border-light-outline-variant/60 bg-light-surface/70 shadow-sm backdrop-blur-xl">
+        <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-3 sm:gap-gutter-md sm:px-gutter-md md:px-gutter-xl">
+          <Logo compact onClick={() => selectSection('hero')} />
+          <nav
+            ref={tabListRef}
+            id="section-tabs"
+            aria-label="Website sections"
+            aria-orientation="horizontal"
+            role="tablist"
+            onKeyDown={handleTabKeyDown}
+            className="no-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto overscroll-x-contain py-2"
+          >
+            {SECTION_TABS.map(([id, label]) => {
+              const selected = activeSection === id
+              return <button key={id} id={`tab-${id}`} type="button" role="tab" data-section-tab={id} aria-selected={selected} aria-controls={id} tabIndex={selected ? 0 : -1} onClick={() => selectSection(id)} className={`shrink-0 rounded-full px-3 py-2 font-body text-label-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary ${selected ? 'bg-light-primary text-light-on-primary' : 'text-light-on-surface-variant hover:bg-light-primary-container hover:text-light-primary'}`}>{label}</button>
+            })}
           </nav>
-          <div className="flex items-center gap-gutter-sm">
-            {user ? <>{user.role === 'admin' ? <button type="button" onClick={onOpenAdmin} className="hidden rounded-full px-3 py-2 font-body text-label-lg text-light-tertiary transition hover:bg-light-tertiary-container sm:inline-flex">Admin overview</button> : <button type="button" onClick={onOpenSaved} className="hidden rounded-full px-3 py-2 font-body text-label-lg text-light-primary transition hover:bg-light-primary-container sm:inline-flex">My ideas</button>}<button type="button" onClick={onLogout} className="hidden h-10 w-10 place-items-center rounded-full text-light-primary transition hover:bg-light-primary-container sm:grid" aria-label="Sign out"><Icon name="log_out" className="h-4 w-4" /></button></> : <button type="button" onClick={onAuth} className="hidden rounded-full px-3 py-2 font-body text-label-lg text-light-primary transition hover:bg-light-primary-container sm:inline-flex">Sign in</button>}
-            <a href="#dashboard" onClick={(event) => { event.preventDefault(); onValidate() }} className="hidden items-center justify-center gap-gutter-sm rounded-full bg-light-primary px-gutter-lg py-2.5 font-body text-label-lg text-light-on-primary transition-transform duration-state-change ease-state-change hover:-translate-y-0.5 hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2 sm:inline-flex">Validate Your Idea</a>
-            <button id="mobile-menu-btn" type="button" aria-label="Toggle navigation menu" aria-expanded={menuOpen} aria-controls="mobile-nav-drawer" onClick={() => setMenuOpen(!menuOpen)} className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-light-outline-variant bg-light-surface-container-lowest text-light-primary transition-colors duration-state-change hover:bg-light-primary-container lg:hidden"><Icon name={menuOpen ? 'close' : 'menu'} className="h-5 w-5" /></button>
+          <div className="flex shrink-0 items-center gap-1 sm:gap-gutter-sm">
+            {user ? <>
+              {user.role === 'admin' ? <button type="button" onClick={onOpenAdmin} aria-label="Admin overview" className="inline-flex h-10 w-10 items-center justify-center rounded-full text-light-tertiary transition hover:bg-light-tertiary-container lg:w-auto lg:px-3"><Icon name="user" className="h-4 w-4 lg:hidden" /><span className="hidden lg:inline">Admin overview</span></button> : <button type="button" onClick={onOpenSaved} aria-label="My ideas" className="inline-flex h-10 w-10 items-center justify-center rounded-full text-light-primary transition hover:bg-light-primary-container lg:w-auto lg:px-3"><Icon name="folder" className="h-4 w-4 lg:hidden" /><span className="hidden lg:inline">My ideas</span></button>}
+              <button type="button" onClick={onLogout} className="grid h-10 w-10 place-items-center rounded-full text-light-primary transition hover:bg-light-primary-container" aria-label="Sign out"><Icon name="log_out" className="h-4 w-4" /></button>
+            </> : <button type="button" onClick={onAuth} aria-label="Sign in" className="inline-flex h-10 w-10 items-center justify-center rounded-full text-light-primary transition hover:bg-light-primary-container sm:w-auto sm:px-3"><Icon name="user" className="h-4 w-4 sm:hidden" /><span className="hidden sm:inline">Sign in</span></button>}
+            <a href="#dashboard" onClick={(event) => { event.preventDefault(); onValidate() }} aria-label="Validate Your Idea" className="inline-flex h-10 w-10 items-center justify-center gap-gutter-sm rounded-full bg-light-primary px-0 font-body text-label-lg text-light-on-primary transition-transform duration-state-change ease-state-change hover:-translate-y-0.5 hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2 sm:w-auto sm:px-3 lg:px-gutter-lg"><Icon name="insights" className="h-4 w-4 lg:hidden" /><span className="hidden lg:inline">Validate Your Idea</span></a>
           </div>
         </div>
-        <div id="mobile-nav-drawer" hidden={!menuOpen} className="border-t border-light-outline-variant bg-light-surface-container-low px-gutter-lg py-gutter-md lg:hidden">
-          <nav aria-label="Mobile navigation" className="flex flex-col gap-gutter-sm">
-            {navItems.map(([label, id]) => <a key={id} href={`#${id}`} onClick={(event) => { event.preventDefault(); selectSection(id) }} className="py-2 text-left font-body text-label-lg text-light-on-surface hover:text-light-primary">{label}</a>)}
-            <button type="button" onClick={() => { closeMenu(); if (user?.role === 'admin') onOpenAdmin(); else if (user) onOpenSaved(); else onAuth() }} className="py-2 text-left font-body text-label-lg text-light-primary">{user?.role === 'admin' ? 'Admin overview' : user ? 'My saved ideas' : 'Sign in'}</button>
-            <a href="#dashboard" onClick={(event) => { event.preventDefault(); closeMenu(); onValidate() }} className="mt-gutter-sm inline-flex items-center justify-center rounded-full bg-light-primary px-gutter-lg py-3 font-body text-label-lg text-light-on-primary">Validate Your Idea</a>
-          </nav>
-        </div>
       </header>
-
-      <nav ref={tabListRef} id="section-tabs" aria-label="Website sections" aria-orientation="horizontal" role="tablist" onKeyDown={handleTabKeyDown} className="no-scrollbar sticky top-20 z-30 flex gap-2 overflow-x-auto border-b border-light-outline-variant bg-light-surface px-gutter-md py-3 md:px-gutter-xl">
-        {SECTION_TABS.map(([id, label]) => {
-          const selected = activeSection === id
-          return <button key={id} id={`tab-${id}`} type="button" role="tab" data-section-tab={id} aria-selected={selected} aria-controls={id} tabIndex={selected ? 0 : -1} onClick={() => selectSection(id)} className={`shrink-0 rounded-full px-4 py-2 font-body text-label-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary ${selected ? 'bg-light-primary text-light-on-primary' : 'border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant hover:border-light-primary hover:text-light-primary'}`}>{label}</button>
-        })}
-      </nav>
 
       <main className="flex-1">
         <section id="hero" role="tabpanel" aria-labelledby="tab-hero" tabIndex={0} hidden={activeSection !== 'hero'} className="mx-auto max-w-7xl px-gutter-md py-12 md:px-gutter-xl md:py-20">
