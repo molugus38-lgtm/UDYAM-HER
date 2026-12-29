@@ -2,6 +2,8 @@ import React, { useState } from 'react'
 import { CATEGORY_NAMES, CITIES, STORIES } from '../data'
 import { playbookFromItem } from '../personalization'
 import { Icon } from './UI'
+import { STORY_IMAGE_POOLS } from '../imagePairs'
+import RotatingImage from './RotatingImage'
 
 export default function StoriesSection({ hidden = false, idea = null, onValidate, onSectionChange }) {
   const [category, setCategory] = useState('all')
@@ -41,7 +43,7 @@ export default function StoriesSection({ hidden = false, idea = null, onValidate
 
 function StoryCard({ story, onValidate }) {
   return <article data-story-card data-category={story.category} data-city={story.city} className="flex flex-col overflow-hidden rounded-md border border-light-outline-variant bg-light-surface-container-lowest shadow-sm">
-    {story.image ? <img src={story.image} alt={story.alt} loading="lazy" className="h-56 w-full object-cover" /> : <div className="flex h-40 items-center justify-center gap-gutter-sm bg-light-primary-container text-light-primary"><Icon name="sparkles" className="h-6 w-6" /><span className="font-body text-label-lg">Illustrative founder playbook</span></div>}
+    {story.image ? <RotatingImage images={STORY_IMAGE_POOLS[story.image]} alt={story.alt} className="h-56 w-full" /> : <div className="flex h-40 items-center justify-center gap-gutter-sm bg-light-primary-container text-light-primary"><Icon name="sparkles" className="h-6 w-6" /><span className="font-body text-label-lg">Illustrative founder playbook</span></div>}
     <div className="flex flex-1 flex-col gap-gutter-md p-gutter-lg">
       <div><span className="mb-gutter-xs inline-block rounded-full bg-light-primary-container px-3 py-1 font-body text-label-sm text-light-primary">{story.category} · {story.city}</span><h3 className="mb-gutter-xs font-headline text-title-lg text-light-on-surface">{story.name}</h3><p className="font-body text-body-md text-light-on-surface-variant">{story.description}</p></div>
       <dl className="space-y-gutter-sm border-t border-light-outline-variant pt-gutter-sm">

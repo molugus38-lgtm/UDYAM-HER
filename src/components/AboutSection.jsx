@@ -1,5 +1,7 @@
 import React from 'react'
 import { Icon } from './UI'
+import { ABOUT_IMAGES } from '../imagePairs'
+import RotatingImage from './RotatingImage'
 
 const principles = [
   {
@@ -28,7 +30,7 @@ export default function AboutSection({ hidden = false, onValidate, onSectionChan
       <div className="mx-auto max-w-7xl px-gutter-md md:px-gutter-xl">
         <div className="grid grid-cols-1 items-center gap-gutter-xl lg:grid-cols-12">
           <div className="order-2 lg:order-1 lg:col-span-5">
-            <div className="overflow-hidden rounded-xl border border-light-outline-variant shadow-sm"><img src="/images/about.jpg" alt="Two Indian women co-founders reviewing market demand charts and product samples together" loading="lazy" className="h-72 w-full object-cover md:h-96" /></div>
+            <div className="overflow-hidden rounded-xl border border-light-outline-variant shadow-sm"><RotatingImage images={ABOUT_IMAGES} alt="Women founders reviewing business charts" className="h-72 w-full md:h-96" /></div>
             <p className="mt-gutter-sm font-body text-label-sm text-light-on-surface-variant">A calm workspace for women turning early-stage ideas into evidence-backed plans.</p>
           </div>
           <div className="order-1 flex flex-col gap-gutter-md lg:order-2 lg:col-span-7">
