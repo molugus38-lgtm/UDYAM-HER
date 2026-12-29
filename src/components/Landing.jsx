@@ -9,6 +9,8 @@ import ValidationLab from './ValidationLab'
 import MarketInsights from './MarketInsights'
 import FinancialPlanner from './FinancialPlanner'
 import { SECTION_TABS } from '../sectionNavigation'
+import { HERO_IMAGES } from '../imageRotation'
+import RotatingImage from './RotatingImage'
 
 export default function Landing({
   activeSection, onSectionChange,
@@ -88,7 +90,7 @@ export default function Landing({
               </div>
             </motion.div>
             <motion.div initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.7, delay: 0.1 }} className="relative lg:col-span-6">
-              <div className="overflow-hidden rounded-xl border border-light-outline-variant bg-light-surface-container-low shadow-md"><img src="/images/hero.jpg" alt="Indian woman entrepreneur reviewing her business feasibility plan on a laptop in a sunlit studio" className="h-80 w-full object-cover md:h-[440px]" /></div>
+              <div className="overflow-hidden rounded-xl border border-light-outline-variant bg-light-surface-container-low shadow-md"><RotatingImage images={HERO_IMAGES} alt="Woman entrepreneur reviewing her business plan" className="h-80 w-full md:h-[440px]" /></div>
               <div className="mt-gutter-md flex max-w-xs items-center gap-gutter-md rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-gutter-md shadow-lg sm:absolute sm:-bottom-6 sm:left-6 sm:mt-0"><div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-light-primary-container text-light-primary"><span className="font-mono text-title-md font-semibold tabular-nums">86</span></div><div><div className="flex items-center gap-gutter-xs"><span className="font-body text-label-lg text-light-on-surface">Feasibility Score</span><span className="rounded-full bg-success-container px-2 py-0.5 font-body text-label-sm text-on-success-container">Strong</span></div><p className="font-body text-label-sm text-light-on-surface-variant">Break-even projected in 5.2 months</p></div></div>
             </motion.div>
           </div>
