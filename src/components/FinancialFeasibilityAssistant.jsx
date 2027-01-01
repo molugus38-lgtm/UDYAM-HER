@@ -166,7 +166,7 @@ export default function FinancialFeasibilityAssistant({ idea = null, ideas = [],
               <MonthlyValue label="Variable expenses" value={formatINR(firstMonth.variableCosts)} />
               <MonthlyValue label="Total expenses" value={formatINR(firstMonth.totalExpenses)} />
               <MonthlyValue label="Profit / loss" value={formatINR(firstMonth.profitLoss)} primary />
-              <MonthlyValue label="Profit margin" value={percent(firstMonth.profitMargin)} />
+              <MonthlyValue label="Profit margin" value={percent(result.monthly.profitMargin)} />
             </div>
             <p className="mt-gutter-md border-t border-light-outline-variant pt-gutter-md font-body text-label-sm text-light-on-surface-variant">Contribution: {formatINR(result.monthly.contributionPerOrder)} per order · Operating break-even revenue: {result.monthly.breakEvenRevenue === null ? 'Not available' : formatINR(result.monthly.breakEvenRevenue)} · Suggested cash buffer: {formatINR(result.monthly.recommendedCashBuffer)}</p>
           </section>
