@@ -10,6 +10,7 @@ import { MARKET_INSIGHTS, SAMPLE_IDEAS } from './data.js'
 import { serializeIdea } from './db.js'
 import { buildProjections } from './projections.js'
 import { buildFeasibility } from './feasibility.js'
+import { generateAiGuidance } from './aiGuidance.js'
 import { buildValidation, calculateFinancial } from './validation.js'
 import { checklistSchema, feasibilitySchema, financialSchema, newsletterSchema, parseBody, projectionSchema, validationInputSchema } from './schemas.js'
 
@@ -156,11 +157,17 @@ export function createApp({ db, staticDir = resolve('dist'), production = proces
     res.json({ result: { ...data, ...result } })
   })
 
-  app.post('/api/financial/feasibility', financeLimiter, (req, res) => {
+  app.post('/api/financial/feasibility', financeLimiter, async (req, res, next) => {
     const { data, error } = parseBody(feasibilitySchema, req.body)
     if (error) return res.status(400).json(error)
-    const result = buildFeasibility(data)
-    res.json({ result: { ...result, generatedAt: new Date().toISOString() } })
+    const { generateGuidance, ...input } = data
+    const result = buildFeasibility(input)
+    try {
+      const analysis = await generateAiGuidance(result, { requestGuidance: generateGuidance })
+      res.json({ result: { ...result, analysis, generatedAt: new Date().toISOString() } })
+    } catch (caught) {
+      next(caught)
+    }
   })
 
   app.post('/api/newsletter/subscribe', newsletterLimiter, (req, res) => {

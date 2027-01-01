@@ -50,6 +50,9 @@ export const feasibilitySchema = z.object({
   averageOrderValue: money(1, 10000000),
   unitCost: money(0, 10000000),
   monthlyOrders: z.coerce.number().int().min(0).max(1000000),
+  // AI narrative is requested explicitly so ordinary edits do not incur
+  // provider calls. Financial inputs and arithmetic remain deterministic.
+  generateGuidance: z.boolean().optional().default(false),
 }).superRefine((data, context) => {
   const initialInvestment = data.equipmentCost + data.inventoryCost + data.licenseCost + data.marketingCost + data.workingCapitalReserve
   if (initialInvestment < 1000) {

@@ -25,6 +25,7 @@ export default function FinancialFeasibilityAssistant({ idea = null, ideas = [],
   const [error, setError] = useState('')
   const [selectedScenario, setSelectedScenario] = useState('expected')
   const [refreshKey, setRefreshKey] = useState(0)
+  const [guidanceRequested, setGuidanceRequested] = useState(true)
   const [notice, setNotice] = useState('')
 
   const ideaOptions = useMemo(() => {
@@ -40,6 +41,7 @@ export default function FinancialFeasibilityAssistant({ idea = null, ideas = [],
     setResult(null)
     setError('')
     setSelectedScenario('expected')
+    setGuidanceRequested(true)
     setNotice('')
   }, [idea])
 
@@ -48,7 +50,7 @@ export default function FinancialFeasibilityAssistant({ idea = null, ideas = [],
     setLoading(true)
     setError('')
     const timer = window.setTimeout(() => {
-      api.post('/api/financial/feasibility', form)
+      api.post('/api/financial/feasibility', { ...form, generateGuidance: guidanceRequested })
         .then((data) => {
           if (!active) return
           setResult(data.result)
@@ -58,20 +60,23 @@ export default function FinancialFeasibilityAssistant({ idea = null, ideas = [],
         .finally(() => { if (active) setLoading(false) })
     }, 250)
     return () => { active = false; window.clearTimeout(timer) }
-  }, [form, refreshKey])
+  }, [form, refreshKey, guidanceRequested])
 
   const update = (key, value) => {
     setForm((current) => ({ ...current, [key]: value }))
+    setGuidanceRequested(false)
     setNotice('')
   }
   const updateNumber = (key, value) => update(key, Number(value))
   const analyze = (event) => {
     event.preventDefault()
+    setGuidanceRequested(true)
     setRefreshKey((current) => current + 1)
   }
   const applySuggestion = (suggestion) => {
     if (!suggestion.input) return
     setForm((current) => ({ ...current, [suggestion.input]: suggestion.value }))
+    setGuidanceRequested(false)
     setSelectedScenario('expected')
     setNotice(`Applied “${suggestion.title}”. The backend is recalculating your plan.`)
   }
@@ -89,6 +94,11 @@ export default function FinancialFeasibilityAssistant({ idea = null, ideas = [],
   const expected = result?.scenarios.find((scenario) => scenario.id === 'expected')
   const selected = result?.scenarios.find((scenario) => scenario.id === selectedScenario) || expected
   const firstMonth = expected?.months[0]
+  const guidance = result?.analysis.guidance
+  const isAiGuidance = guidance?.source === 'ai'
+  const guidanceLabel = isAiGuidance
+    ? `AI generated${guidance.provider ? ` · ${guidance.provider}` : ''}`
+    : guidance?.status === 'not_requested' ? 'Rule-based preview' : 'Rule-based fallback'
 
   return <section id="ai-assistant" role="tabpanel" aria-labelledby="tab-ai-assistant" tabIndex={0} hidden={hidden} className="reveal-section mx-auto max-w-7xl px-gutter-md py-16 md:px-gutter-xl md:py-20">
     <div className="mb-10 flex flex-col justify-between gap-gutter-md lg:flex-row lg:items-end">
@@ -147,8 +157,8 @@ export default function FinancialFeasibilityAssistant({ idea = null, ideas = [],
       </aside>
 
       <div className="min-w-0 lg:col-span-7">
-        {error && !result ? <div className="rounded-xl border border-light-outline-variant bg-warning-container p-gutter-lg text-on-warning-container" role="alert"><h3 className="font-headline text-title-lg">We could not calculate this plan</h3><p className="mt-2 font-body text-body-md">{error}</p><button type="button" onClick={() => setRefreshKey((current) => current + 1)} className="mt-gutter-md rounded-full bg-light-primary px-gutter-lg py-2 font-body text-label-lg text-light-on-primary">Try again</button></div> : !result ? <div className="space-y-gutter-md" aria-label="Calculating financial feasibility"><div className="h-28 animate-pulse rounded-xl bg-light-surface-container-low" /><div className="grid grid-cols-2 gap-gutter-md">{[1, 2, 3, 4].map((item) => <div key={item} className="h-24 animate-pulse rounded-lg bg-light-surface-container-low" />)}</div><div className="h-80 animate-pulse rounded-xl bg-light-surface-container-low" /></div> : <motion.div key={`${expected.id}-${result.generatedAt || 'result'}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="space-y-gutter-xl">
-          <div className="flex flex-col justify-between gap-gutter-sm sm:flex-row sm:items-start"><div><span className="font-body text-label-sm uppercase tracking-wider text-light-secondary">Your feasibility review</span><h3 className="mt-1 font-headline text-headline-md text-light-on-surface">{result.inputs.name}</h3><p className="mt-1 font-body text-label-sm text-light-on-surface-variant">{result.inputs.category} · {result.inputs.city}{result.inputs.targetCustomer ? ` · For ${result.inputs.targetCustomer}` : ''}</p></div><span className={cx('self-start rounded-full px-3 py-1.5 font-body text-label-lg', riskClass(result.analysis.overallRisk))}>AI review · {result.analysis.overallRisk} risk</span></div>
+        {error && !result ? <div className="rounded-xl border border-light-outline-variant bg-warning-container p-gutter-lg text-on-warning-container" role="alert"><h3 className="font-headline text-title-lg">We could not calculate this plan</h3><p className="mt-2 font-body text-body-md">{error}</p><button type="button" onClick={() => { setGuidanceRequested(true); setRefreshKey((current) => current + 1) }} className="mt-gutter-md rounded-full bg-light-primary px-gutter-lg py-2 font-body text-label-lg text-light-on-primary">Try again</button></div> : !result ? <div className="space-y-gutter-md" aria-label="Calculating financial feasibility"><div className="h-28 animate-pulse rounded-xl bg-light-surface-container-low" /><div className="grid grid-cols-2 gap-gutter-md">{[1, 2, 3, 4].map((item) => <div key={item} className="h-24 animate-pulse rounded-lg bg-light-surface-container-low" />)}</div><div className="h-80 animate-pulse rounded-xl bg-light-surface-container-low" /></div> : <motion.div key={`${expected.id}-${result.generatedAt || 'result'}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="space-y-gutter-xl">
+          <div className="flex flex-col justify-between gap-gutter-sm sm:flex-row sm:items-start"><div><span className="font-body text-label-sm uppercase tracking-wider text-light-secondary">Your feasibility review</span><h3 className="mt-1 font-headline text-headline-md text-light-on-surface">{result.inputs.name}</h3><p className="mt-1 font-body text-label-sm text-light-on-surface-variant">{result.inputs.category} · {result.inputs.city}{result.inputs.targetCustomer ? ` · For ${result.inputs.targetCustomer}` : ''}</p></div><span className={cx('self-start rounded-full px-3 py-1.5 font-body text-label-lg', riskClass(result.analysis.overallRisk))}>{isAiGuidance ? 'AI review' : 'Rule-based review'} · {result.analysis.overallRisk} risk</span></div>
 
           <div className="grid grid-cols-1 gap-gutter-md sm:grid-cols-2" aria-label="Feasibility summary">
             <SummaryCard id="assistant-initial-investment" label="Estimated initial investment" value={formatINR(result.initialInvestment)} icon="savings" />
@@ -185,14 +195,15 @@ export default function FinancialFeasibilityAssistant({ idea = null, ideas = [],
           </section>
 
           <section className="rounded-xl border border-light-outline-variant bg-light-surface-container-lowest p-gutter-lg shadow-sm" aria-labelledby="assistant-risk-heading">
-            <div className="flex items-start gap-gutter-sm"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-light-tertiary-container text-light-tertiary"><Icon name="sparkles" className="h-5 w-5" /></span><div><h3 id="assistant-risk-heading" className="font-headline text-title-lg text-light-on-surface">AI-assisted financial risk analysis</h3><p className="mt-1 font-body text-label-sm text-light-on-surface-variant">Generated from your business context and financial signals</p></div></div>
+            <div className="flex flex-wrap items-start gap-gutter-sm"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-light-tertiary-container text-light-tertiary"><Icon name="sparkles" className="h-5 w-5" /></span><div className="min-w-0"><h3 id="assistant-risk-heading" className="font-headline text-title-lg text-light-on-surface">{isAiGuidance ? 'AI financial risk analysis' : 'Financial risk analysis'}</h3><p className="mt-1 font-body text-label-sm text-light-on-surface-variant">{isAiGuidance ? 'Generated by your configured AI provider from verified financial context' : 'Deterministic rule-based guidance · calculations remain backend-verified'}</p></div><span className="ml-auto shrink-0 rounded-full bg-light-surface-container-low px-3 py-1 font-body text-label-sm text-light-on-surface-variant">{guidanceLabel}</span></div>
+            {guidance?.message && <p className="mt-gutter-sm rounded-md bg-light-surface-container-low p-gutter-sm font-body text-label-sm text-light-on-surface-variant" role="status">{guidance.message}</p>}
             <p id="assistant-risk-summary" className="mt-gutter-md rounded-md bg-light-tertiary-container p-gutter-md font-body text-body-md text-light-on-tertiary-container">{result.analysis.summary}</p>
             {result.analysis.risks.length ? <div className="mt-gutter-md space-y-gutter-sm">{result.analysis.risks.map((risk) => <article key={risk.id} data-risk-id={risk.id} className="rounded-md border border-light-outline-variant p-gutter-md"><div className="flex items-start justify-between gap-gutter-sm"><h4 className="font-body text-title-md text-light-on-surface">{risk.title}</h4><span className={cx('shrink-0 rounded-full px-2 py-1 font-body text-label-sm', riskClass(risk.severity))}>{risk.severity}</span></div><p className="mt-2 font-body text-body-md text-light-on-surface-variant">{risk.message}</p></article>)}</div> : <p className="mt-gutter-md font-body text-body-md text-light-on-surface-variant">No major financial red flags were detected in these assumptions.</p>}
             {result.analysis.positiveSignals.length > 0 && <div className="mt-gutter-md"><h4 className="font-body text-title-md text-light-on-surface">Positive signals</h4><ul className="mt-2 space-y-2">{result.analysis.positiveSignals.map((signal) => <li key={signal} className="flex items-start gap-2 font-body text-body-md text-light-on-surface-variant"><Icon name="check" className="mt-1 h-4 w-4 shrink-0 text-success" />{signal}</li>)}</ul></div>}
           </section>
 
           <section aria-labelledby="assistant-suggestions-heading">
-            <div className="mb-gutter-md"><h3 id="assistant-suggestions-heading" className="font-headline text-title-lg text-light-on-surface">AI-generated cost-reduction suggestions</h3><p className="mt-1 font-body text-label-sm text-light-on-surface-variant">Try an assumption to recalculate the complete plan. Savings are estimates, not guaranteed outcomes.</p></div>
+            <div className="mb-gutter-md"><h3 id="assistant-suggestions-heading" className="font-headline text-title-lg text-light-on-surface">{isAiGuidance ? 'AI-generated cost-reduction suggestions' : 'Cost-reduction suggestions · rule-based fallback'}</h3><p className="mt-1 font-body text-label-sm text-light-on-surface-variant">Try an assumption to recalculate the complete plan. Savings are backend-calculated estimates, not guaranteed outcomes.</p></div>
             <div className="grid grid-cols-1 gap-gutter-md md:grid-cols-2">{result.analysis.costSuggestions.map((suggestion) => <article key={suggestion.id} data-cost-suggestion={suggestion.id} className="flex flex-col rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-gutter-md shadow-sm"><div className="flex items-start justify-between gap-gutter-sm"><h4 className="font-body text-title-md text-light-on-surface">{suggestion.title}</h4><Icon name="savings" className="h-5 w-5 shrink-0 text-light-secondary" /></div><p className="mt-2 flex-1 font-body text-body-md text-light-on-surface-variant">{suggestion.description}</p><p className="mt-gutter-sm font-body text-label-sm text-light-on-surface-variant">{suggestion.basis}</p><div className="mt-gutter-md grid grid-cols-2 gap-2 rounded-md bg-light-surface-container-low p-3"><div><p className="font-body text-label-sm text-light-on-surface-variant">Monthly saving</p><p className="mt-1 font-mono text-mono-md text-light-primary">{formatINR(suggestion.monthlySavings)}</p></div><div><p className="font-body text-label-sm text-light-on-surface-variant">Annual saving</p><p className="mt-1 font-mono text-mono-md text-light-primary">{formatINR(suggestion.annualSavings)}</p></div></div>{suggestion.input ? <button type="button" data-apply-suggestion={suggestion.id} onClick={() => applySuggestion(suggestion)} className="mt-gutter-md rounded-full border border-light-primary px-4 py-2 font-body text-label-lg text-light-primary transition hover:bg-light-primary-container">Try this assumption</button> : <p className="mt-gutter-md font-body text-label-sm text-light-on-surface-variant">Recalculate with actual pilot costs to quantify savings.</p>}</article>)}</div>
             <div className="mt-gutter-md rounded-md bg-light-surface-container-low p-gutter-md"><h4 className="font-body text-title-md text-light-on-surface">Recommended pilot actions</h4><ul className="mt-2 space-y-2">{result.analysis.nextSteps.map((step) => <li key={step} className="flex items-start gap-2 font-body text-body-md text-light-on-surface-variant"><Icon name="arrow_up_right" className="mt-1 h-4 w-4 shrink-0 text-light-primary" />{step}</li>)}</ul></div>
           </section>
@@ -207,7 +218,7 @@ export default function FinancialFeasibilityAssistant({ idea = null, ideas = [],
       </div>
     </div>
 
-    <div className="mt-gutter-xl flex items-start gap-gutter-sm rounded-md bg-light-tertiary-container p-gutter-md text-light-on-tertiary-container"><Icon name="alert" className="mt-0.5 h-5 w-5 shrink-0" /><p className="font-body text-body-md"><strong>Planning estimate, not financial advice.</strong> {result?.methodology || 'All financial outputs are calculated by the backend. AI-assisted guidance is based on transparent business rules and does not perform arithmetic.'} Verify taxes, licences and assumptions with a qualified professional before investing.</p></div>
+    <div className="mt-gutter-xl flex items-start gap-gutter-sm rounded-md bg-light-tertiary-container p-gutter-md text-light-on-tertiary-container"><Icon name="alert" className="mt-0.5 h-5 w-5 shrink-0" /><p className="font-body text-body-md"><strong>Planning estimate, not financial advice.</strong> {result?.methodology || 'All financial outputs are calculated by the backend.'} {result?.analysis.guidance?.message || 'AI narrative is qualitative; all financial values and quantified savings are calculated by the backend.'} Verify taxes, licences and assumptions with a qualified professional before investing.</p></div>
   </section>
 }
 

@@ -15,7 +15,7 @@ UDYAM HER is a complete frontend + backend business-validation platform for wome
 - Market Insights with API-backed sector filters
 - Financial break-even planner with live sliders
 - Dedicated Financial Planning & Projections screen with scenarios, 6–24 month cash-flow charts, monthly tables, and CSV export
-- AI Financial Feasibility Assistant with idea prepopulation, itemized investment estimates, monthly P&L, break-even, ROI/payback, three scenarios, interactive charts, AI-assisted risk/cost guidance, and downloadable HTML/CSV reports
+- AI Financial Feasibility Assistant with idea prepopulation, itemized investment estimates, monthly P&L, break-even, ROI/payback, three scenarios, interactive charts, provider-generated risk/cost narratives with a labeled deterministic fallback, and downloadable HTML/CSV reports
 - Founder Feedback and Success Stories
 - Footer newsletter subscription and legal dialogs
 - Guest/account idea workspaces, editing, deletion, and persistent checklists
@@ -32,6 +32,7 @@ UDYAM HER is a complete frontend + backend business-validation platform for wome
 - Financial simulation API, including loss-making scenarios
 - Multi-month projection API with growth, inflation, break-even, and cash-position calculations
 - Deterministic feasibility API with itemized investment, monthly revenue/expenses, profit/loss, operating break-even, 12-month ROI and payback, conservative/expected/optimistic scenarios, risk analysis, and quantified cost suggestions
+- Optional OpenAI-compatible narrative provider; provider output can revise risk and cost text only, while all financial values and savings remain backend-calculated
 - Market insight filtering and idempotent newsletter subscriptions
 - Zod request validation, rate limits, Helmet headers, ownership checks, and production origin checks
 
@@ -103,7 +104,8 @@ The repository includes `vercel.json` for the Vite build and `api/index.js` as a
 1. Import `molugus38-lgtm/mytesting` into Vercel and deploy the reviewed branch. The configuration installs dependencies with `npm ci --include=dev --ignore-scripts`, builds with `npm run build`, and uses `dist` as the output directory.
 2. Set `NODE_ENV=production`, `COOKIE_SECURE=true`, and `TRUST_PROXY=true` in the Vercel project environment. The serverless handler defaults `DATABASE_PATH` to `/tmp/udyam-her-vercel.db`.
 3. Optionally set production `ADMIN_EMAIL` and `ADMIN_PASSWORD` in Vercel; no administrator credentials are committed to the repository.
-4. Verify `/api/health`, the home page, registration/login, idea creation, and financial planning on the deployed URL.
+4. For AI-generated risk and cost narratives, configure `AI_PROVIDER=openai-compatible`, `AI_MODEL`, and a secret `AI_API_KEY` in Vercel. `AI_BASE_URL` defaults to `https://api.openai.com/v1`; set it for a compatible gateway. `OPENAI_API_KEY` and `OPENAI_MODEL` are accepted aliases. Do not commit or paste the key into the repository. If configuration is missing or the provider fails, the UI and downloaded report clearly show deterministic rule-based fallback guidance.
+5. Verify `/api/health`, the home page, registration/login, idea creation, financial planning, and the feasibility assistant on the deployed URL.
 
 **Persistence note:** Vercel serverless `/tmp` storage is ephemeral and is not shared reliably between function instances. SQLite data can therefore disappear after cold starts or redeployments. The included Vercel deployment is suitable for a demo or evaluation; durable multi-instance production data requires a managed database or a persistent Node host such as the included Render configuration. The optional `server/vercel-proxy.js` utility remains available for deployments that use an external persistent backend.
 
@@ -127,6 +129,10 @@ cp .env.example .env
 | `ADMIN_EMAIL` | development demo only | Administrator email; required in production |
 | `ADMIN_PASSWORD` | development demo only | Administrator password; required in production |
 | `ADMIN_NAME` | `Platform Administrator` | Display name for the configured administrator |
+| `AI_PROVIDER` | `openai-compatible` | Narrative provider; only OpenAI-compatible chat completions are supported |
+| `AI_API_KEY` | empty | Secret provider key; stored only in the hosting environment |
+| `AI_BASE_URL` | `https://api.openai.com/v1` | OpenAI-compatible API base URL |
+| `AI_MODEL` | empty | Provider model name; required for AI narrative generation |
 
 ## API overview
 
@@ -149,7 +155,7 @@ cp .env.example .env
 | GET | `/api/admin/overview` | Protected platform metrics and recent validations |
 | POST | `/api/financial/simulate` | Calculate surplus, buffer, and break-even |
 | POST | `/api/financial/projections` | Calculate 6–24 month cash-flow projections |
-| POST | `/api/financial/feasibility` | Calculate the complete AI-assisted feasibility review and downloadable-report data |
+| POST | `/api/financial/feasibility` | Calculate the complete feasibility review; optional `generateGuidance: true` requests AI narrative and returns downloadable-report data |
 | GET | `/api/market-insights?sector=all` | Market cards; also supports `d2c` and `services` |
 | POST | `/api/newsletter/subscribe` | Subscribe to the founder brief |
 
@@ -174,4 +180,4 @@ npm run build
 npm audit
 ```
 
-The API test suite covers public endpoints, guest CRUD, checklist persistence, cross-session ownership isolation, registration/login ownership, role-protected admin access, financial profit/loss calculations, multi-month projections, feasibility scenarios/ROI/payback, report generation, newsletter idempotency, and validation errors. The feasibility assistant uses transparent rule-based AI-assisted narrative guidance; all arithmetic is performed by the backend, and the downloaded HTML report can be printed or saved as PDF.
+The API test suite covers public endpoints, guest CRUD, checklist persistence, cross-session ownership isolation, registration/login ownership, role-protected admin access, financial profit/loss calculations, multi-month projections, feasibility scenarios/ROI/payback, AI-provider success and fallback behavior, report generation, newsletter idempotency, and validation errors. AI providers can revise qualitative risk and cost narratives only; all arithmetic and quantified savings are performed by the backend. The downloaded HTML report can be printed or saved as PDF.
