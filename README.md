@@ -15,7 +15,7 @@ UDYAM HER is a complete frontend + backend business-validation platform for wome
 - Market Insights with API-backed sector filters
 - Financial break-even planner with live sliders
 - Dedicated Financial Planning & Projections screen with scenarios, 6–24 month cash-flow charts, monthly tables, and CSV export
-- AI Financial Feasibility Assistant with idea prepopulation, itemized investment estimates, monthly P&L, break-even, ROI/payback, three scenarios, interactive charts, provider-generated risk/cost narratives with a labeled deterministic fallback, and downloadable HTML/CSV reports
+- Unified Financial Feasibility section with one navigation item and five subsections: Financial Inputs, Financial Dashboard, AI Financial Assistant, Scenario Comparison, and Download Report. A single form and backend feasibility result feed investment estimates, monthly P&L, break-even, ROI/payback, interactive charts, provider-generated risk/cost narratives with a labeled deterministic fallback, and HTML/CSV downloads
 - Founder Feedback and Success Stories
 - Footer newsletter subscription and legal dialogs
 - Guest/account idea workspaces, editing, deletion, and persistent checklists
@@ -105,7 +105,7 @@ The repository includes `vercel.json` for the Vite build and `api/index.js` as a
 2. Set `NODE_ENV=production`, `COOKIE_SECURE=true`, and `TRUST_PROXY=true` in the Vercel project environment. The serverless handler defaults `DATABASE_PATH` to `/tmp/udyam-her-vercel.db`.
 3. Optionally set production `ADMIN_EMAIL` and `ADMIN_PASSWORD` in Vercel; no administrator credentials are committed to the repository.
 4. For AI-generated risk and cost narratives, configure `AI_PROVIDER=openai-compatible`, `AI_MODEL`, and a secret `AI_API_KEY` in Vercel. `AI_BASE_URL` defaults to `https://api.openai.com/v1`; set it for a compatible gateway. `OPENAI_API_KEY` and `OPENAI_MODEL` are accepted aliases. Do not commit or paste the key into the repository. If configuration is missing or the provider fails, the UI and downloaded report clearly show deterministic rule-based fallback guidance.
-5. Verify `/api/health`, the home page, registration/login, idea creation, financial planning, and the feasibility assistant on the deployed URL.
+5. Verify `/api/health`, the home page, registration/login, idea creation, financial planning, and the unified Financial Feasibility section on the deployed URL.
 
 **Persistence note:** Vercel serverless `/tmp` storage is ephemeral and is not shared reliably between function instances. SQLite data can therefore disappear after cold starts or redeployments. The included Vercel deployment is suitable for a demo or evaluation; durable multi-instance production data requires a managed database or a persistent Node host such as the included Render configuration. The optional `server/vercel-proxy.js` utility remains available for deployments that use an external persistent backend.
 

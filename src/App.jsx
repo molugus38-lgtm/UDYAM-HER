@@ -8,7 +8,7 @@ import SavedIdeasModal from './components/SavedIdeasModal'
 import FinancialPlanningScreen from './components/FinancialPlanningScreen'
 import AdminDashboard from './components/AdminDashboard'
 import { Modal, Toast } from './components/UI'
-import { SECTION_IDS, sectionFromHash } from './sectionNavigation'
+import { SECTION_IDS, normalizeSection, sectionFromHash } from './sectionNavigation'
 
 export default function App() {
   const [user, setUser] = useState(null)
@@ -28,11 +28,12 @@ export default function App() {
 
   const notify = useCallback((message) => setToast(message), [])
   const showSection = useCallback((id) => {
-    if (!SECTION_IDS.includes(id)) return
+    const section = normalizeSection(id)
+    if (!SECTION_IDS.includes(section)) return
     setScreen('home')
-    setActiveSection(id)
-    const hash = `#${id}`
-    if (window.location.hash !== hash) window.history.pushState({ section: id }, '', hash)
+    setActiveSection(section)
+    const hash = `#${section}`
+    if (window.location.hash !== hash) window.history.pushState({ section }, '', hash)
   }, [])
 
   useEffect(() => {
@@ -108,12 +109,14 @@ export default function App() {
       setScreen('home')
       setSavedIdeas([])
       setActiveIdea(SAMPLE_IDEAS[0])
+      setFinanceSeed(null)
       notify('You have been signed out.')
     } catch (error) { notify(error.message) }
   }
 
   const handleSaved = (idea, editing) => {
     setActiveIdea(idea)
+    setFinanceSeed(null)
     setSavedIdeas((previous) => [idea, ...previous.filter((item) => item.id !== idea.id)])
     notify(editing ? 'Your validation has been updated.' : 'Your validation workspace is ready.')
     showSection('dashboard')
@@ -121,12 +124,14 @@ export default function App() {
 
   const handleSelect = (idea) => {
     setActiveIdea(idea)
+    setFinanceSeed(null)
     setSavedOpen(false)
     showSection('dashboard')
   }
 
   const handleAssistantIdeaSelect = useCallback((idea) => {
     setActiveIdea(idea)
+    setFinanceSeed(null)
     setSavedOpen(false)
   }, [])
 
@@ -159,7 +164,10 @@ export default function App() {
     try {
       await api.delete(`/api/ideas/${idea.id}`)
       setSavedIdeas((previous) => previous.filter((item) => item.id !== idea.id))
-      if (activeIdea?.id === idea.id) setActiveIdea(SAMPLE_IDEAS[0])
+      if (activeIdea?.id === idea.id) {
+        setActiveIdea(SAMPLE_IDEAS[0])
+        setFinanceSeed(null)
+      }
       notify('Idea deleted from your workspace.')
     } catch (error) { notify(error.message) }
   }
@@ -183,7 +191,12 @@ export default function App() {
           onRetrySamples={loadSamples} samplesLoading={samplesLoading} samplesError={samplesError}
           financeSeed={financeSeed} onLegal={setLegal}
           assistantIdeas={[...samples, ...savedIdeas]} onAssistantIdeaSelect={handleAssistantIdeaSelect}
-          onOpenFinance={() => setScreen('finance')} onOpenAdmin={() => setScreen('admin')}
+          onOpenFinance={() => setScreen('finance')}
+          onOpenFinancialProjections={(seed) => {
+            if (seed) setFinanceSeed(seed)
+            setScreen('finance')
+          }}
+          onOpenAdmin={() => setScreen('admin')}
         />
       )}
       <IdeaForm open={ideaForm.open} onClose={closeIdeaForm} onSaved={handleSaved} initialIdea={ideaForm.initial} />

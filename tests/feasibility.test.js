@@ -47,6 +47,20 @@ test('feasibility engine calculates investment, monthly P&L and operating break-
   assert.ok(result.analysis.costSuggestions.every((suggestion) => suggestion.monthlySavings >= 0))
 })
 
+test('idea prepopulation retains itemized startup investment fields', () => {
+  const input = feasibilityInputsFromIdea({
+    ...idea,
+    equipmentCost: 50000,
+    inventoryCost: 30000,
+    licenseCost: 10000,
+    marketingCost: 10000,
+  })
+  assert.equal(input.equipmentCost, 50000)
+  assert.equal(input.inventoryCost, 30000)
+  assert.equal(input.licenseCost, 10000)
+  assert.equal(input.marketingCost, 10000)
+})
+
 test('feasibility engine handles itemized investment and loss-making ideas without false break-even', () => {
   const itemized = buildFeasibility({ ...input, equipmentCost: 50000, inventoryCost: 30000, licenseCost: 10000, marketingCost: 10000, workingCapitalReserve: 80000 })
   assert.equal(itemized.initialInvestment, 180000)
