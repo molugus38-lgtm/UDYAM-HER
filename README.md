@@ -15,6 +15,7 @@ UDYAM HER is a complete frontend + backend business-validation platform for wome
 - Market Insights with API-backed sector filters
 - Financial break-even planner with live sliders
 - Dedicated Financial Planning & Projections screen with scenarios, 6–24 month cash-flow charts, monthly tables, and CSV export
+- AI Financial Feasibility Assistant with idea prepopulation, itemized investment estimates, monthly P&L, break-even, ROI/payback, three scenarios, interactive charts, AI-assisted risk/cost guidance, and downloadable HTML/CSV reports
 - Founder Feedback and Success Stories
 - Footer newsletter subscription and legal dialogs
 - Guest/account idea workspaces, editing, deletion, and persistent checklists
@@ -30,6 +31,7 @@ UDYAM HER is a complete frontend + backend business-validation platform for wome
 - Deterministic validation scoring with category/city benchmarks and financial outputs
 - Financial simulation API, including loss-making scenarios
 - Multi-month projection API with growth, inflation, break-even, and cash-position calculations
+- Deterministic feasibility API with itemized investment, monthly revenue/expenses, profit/loss, operating break-even, 12-month ROI and payback, conservative/expected/optimistic scenarios, risk analysis, and quantified cost suggestions
 - Market insight filtering and idempotent newsletter subscriptions
 - Zod request validation, rate limits, Helmet headers, ownership checks, and production origin checks
 
@@ -147,6 +149,7 @@ cp .env.example .env
 | GET | `/api/admin/overview` | Protected platform metrics and recent validations |
 | POST | `/api/financial/simulate` | Calculate surplus, buffer, and break-even |
 | POST | `/api/financial/projections` | Calculate 6–24 month cash-flow projections |
+| POST | `/api/financial/feasibility` | Calculate the complete AI-assisted feasibility review and downloadable-report data |
 | GET | `/api/market-insights?sector=all` | Market cards; also supports `d2c` and `services` |
 | POST | `/api/newsletter/subscribe` | Subscribe to the founder brief |
 
@@ -171,4 +174,4 @@ npm run build
 npm audit
 ```
 
-The API test suite covers public endpoints, guest CRUD, checklist persistence, cross-session ownership isolation, registration/login ownership, role-protected admin access, financial profit/loss calculations, multi-month projections, newsletter idempotency, and validation errors.
+The API test suite covers public endpoints, guest CRUD, checklist persistence, cross-session ownership isolation, registration/login ownership, role-protected admin access, financial profit/loss calculations, multi-month projections, feasibility scenarios/ROI/payback, report generation, newsletter idempotency, and validation errors. The feasibility assistant uses transparent rule-based AI-assisted narrative guidance; all arithmetic is performed by the backend, and the downloaded HTML report can be printed or saved as PDF.

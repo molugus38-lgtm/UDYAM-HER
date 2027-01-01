@@ -36,6 +36,31 @@ export const projectionSchema = z.object({
   projectionMonths: z.coerce.number().int().min(6).max(24).default(12),
 })
 
+export const feasibilitySchema = z.object({
+  name: text(2, 80).optional().default('My business idea'),
+  category: z.string().refine((value) => Object.hasOwn(CATEGORIES, value), { message: 'Choose a supported category' }).optional().default('Other'),
+  city: text(2, 80).optional().default('Pune'),
+  targetCustomer: z.string().trim().max(180).optional().default(''),
+  equipmentCost: money(0, 10000000).optional().default(0),
+  inventoryCost: money(0, 10000000).optional().default(0),
+  licenseCost: money(0, 10000000).optional().default(0),
+  marketingCost: money(0, 10000000).optional().default(0),
+  workingCapitalReserve: money(0, 100000000),
+  monthlyFixedCosts: money(0, 10000000),
+  averageOrderValue: money(1, 10000000),
+  unitCost: money(0, 10000000),
+  monthlyOrders: z.coerce.number().int().min(0).max(1000000),
+}).superRefine((data, context) => {
+  const initialInvestment = data.equipmentCost + data.inventoryCost + data.licenseCost + data.marketingCost + data.workingCapitalReserve
+  if (initialInvestment < 1000) {
+    context.addIssue({
+      code: 'custom',
+      path: ['workingCapitalReserve'],
+      message: 'The estimated initial investment must be at least ₹1,000.',
+    })
+  }
+})
+
 export const registerSchema = z.object({
   name: text(2, 80),
   email: z.string().trim().toLowerCase().email('Enter a valid email address').max(254),

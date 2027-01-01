@@ -8,6 +8,7 @@ import StoriesSection from './StoriesSection'
 import ValidationLab from './ValidationLab'
 import MarketInsights from './MarketInsights'
 import FinancialPlanner from './FinancialPlanner'
+import FinancialFeasibilityAssistant from './FinancialFeasibilityAssistant'
 import { SECTION_TABS } from '../sectionNavigation'
 import { HERO_IMAGES } from '../imagePairs'
 import RotatingImage from './RotatingImage'
@@ -17,6 +18,7 @@ export default function Landing({
   user, samples, activeIdea, savedIdeas, onValidate, onAuth, onLogout, onOpenSaved,
   onSelectIdea, onToggleChecklist, onSimulate, onEditIdea, onRetrySamples,
   samplesLoading, samplesError, financeSeed, onLegal, onOpenFinance, onOpenAdmin,
+  assistantIdeas, onAssistantIdeaSelect,
 }) {
   const [quickIdea, setQuickIdea] = useState('')
   const tabListRef = useRef(null)
@@ -57,11 +59,11 @@ export default function Landing({
             aria-orientation="horizontal"
             role="tablist"
             onKeyDown={handleTabKeyDown}
-            className="no-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto overscroll-x-contain py-2"
+            className="no-scrollbar flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto overscroll-x-contain py-2 2xl:gap-1"
           >
             {SECTION_TABS.map(([id, label]) => {
               const selected = activeSection === id
-              return <button key={id} id={`tab-${id}`} type="button" role="tab" data-section-tab={id} aria-selected={selected} aria-controls={id} tabIndex={selected ? 0 : -1} onClick={() => selectSection(id)} className={`shrink-0 rounded-full px-3 py-2 font-body text-label-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary ${selected ? 'bg-light-primary text-light-on-primary' : 'text-light-on-surface-variant hover:bg-light-primary-container hover:text-light-primary'}`}>{label}</button>
+              return <button key={id} id={`tab-${id}`} type="button" role="tab" data-section-tab={id} aria-selected={selected} aria-controls={id} tabIndex={selected ? 0 : -1} onClick={() => selectSection(id)} className={`shrink-0 rounded-full px-2 py-2 font-body text-label-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary 2xl:px-3 ${selected ? 'bg-light-primary text-light-on-primary' : 'text-light-on-surface-variant hover:bg-light-primary-container hover:text-light-primary'}`}>{label}</button>
             })}
           </nav>
           <div className="flex shrink-0 items-center gap-1 sm:gap-gutter-sm">
@@ -122,6 +124,7 @@ export default function Landing({
         <ValidationLab hidden={activeSection !== 'dashboard'} samples={samples} activeIdea={activeIdea} onSelect={onSelectIdea} onToggleChecklist={onToggleChecklist} onSimulate={onSimulate} onEdit={onEditIdea} onOpenSaved={onOpenSaved} savedCount={savedIdeas.length} loading={samplesLoading} error={samplesError} onRetry={onRetrySamples} />
         <MarketInsights hidden={activeSection !== 'market-insights'} idea={activeIdea} onSimulate={onSimulate} />
         <FinancialPlanner hidden={activeSection !== 'financial-planning'} seed={financeSeed} onOpenFull={onOpenFinance} idea={activeIdea} onSimulate={onSimulate} user={user} />
+        <FinancialFeasibilityAssistant hidden={activeSection !== 'ai-assistant'} idea={activeIdea} ideas={assistantIdeas} onSelectIdea={onAssistantIdeaSelect} />
 
         <FeedbackSection hidden={activeSection !== 'feedback'} idea={activeIdea} onValidate={onValidate} onSectionChange={onSectionChange} />
 

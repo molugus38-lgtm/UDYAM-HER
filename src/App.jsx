@@ -125,6 +125,11 @@ export default function App() {
     showSection('dashboard')
   }
 
+  const handleAssistantIdeaSelect = useCallback((idea) => {
+    setActiveIdea(idea)
+    setSavedOpen(false)
+  }, [])
+
   const handleToggleChecklist = async (idea, taskId, completed) => {
     if (idea.isSample) {
       setActiveIdea((current) => current?.id === idea.id ? { ...current, checklist: current.checklist.map((task) => task.id === taskId ? { ...task, completed } : task) } : current)
@@ -177,6 +182,7 @@ export default function App() {
           onEditIdea={(idea) => setIdeaForm({ open: true, initial: idea })}
           onRetrySamples={loadSamples} samplesLoading={samplesLoading} samplesError={samplesError}
           financeSeed={financeSeed} onLegal={setLegal}
+          assistantIdeas={[...samples, ...savedIdeas]} onAssistantIdeaSelect={handleAssistantIdeaSelect}
           onOpenFinance={() => setScreen('finance')} onOpenAdmin={() => setScreen('admin')}
         />
       )}

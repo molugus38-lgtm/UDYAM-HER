@@ -9,8 +9,9 @@ import { createAuthRouter, createSessionMiddleware, isAdminUser, ownedIdea, owne
 import { MARKET_INSIGHTS, SAMPLE_IDEAS } from './data.js'
 import { serializeIdea } from './db.js'
 import { buildProjections } from './projections.js'
+import { buildFeasibility } from './feasibility.js'
 import { buildValidation, calculateFinancial } from './validation.js'
-import { checklistSchema, financialSchema, newsletterSchema, parseBody, projectionSchema, validationInputSchema } from './schemas.js'
+import { checklistSchema, feasibilitySchema, financialSchema, newsletterSchema, parseBody, projectionSchema, validationInputSchema } from './schemas.js'
 
 const jsonBody = (res, status, payload) => res.status(status).json(payload)
 
@@ -153,6 +154,13 @@ export function createApp({ db, staticDir = resolve('dist'), production = proces
     if (error) return res.status(400).json(error)
     const result = buildProjections(data)
     res.json({ result: { ...data, ...result } })
+  })
+
+  app.post('/api/financial/feasibility', financeLimiter, (req, res) => {
+    const { data, error } = parseBody(feasibilitySchema, req.body)
+    if (error) return res.status(400).json(error)
+    const result = buildFeasibility(data)
+    res.json({ result: { ...result, generatedAt: new Date().toISOString() } })
   })
 
   app.post('/api/newsletter/subscribe', newsletterLimiter, (req, res) => {

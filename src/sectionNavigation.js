@@ -6,6 +6,7 @@ export const SECTION_TABS = [
   ['dashboard', 'Validation'],
   ['market-insights', 'Market'],
   ['financial-planning', 'Financials'],
+  ['ai-assistant', 'AI Finance'],
   ['feedback', 'Feedback'],
   ['stories', 'Stories'],
 ]
