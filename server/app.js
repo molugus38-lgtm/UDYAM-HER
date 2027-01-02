@@ -13,6 +13,7 @@ import { generateValidationChat } from './validationChat.js'
 import { buildProjections } from './projections.js'
 import { buildFeasibility } from './feasibility.js'
 import { generateAiGuidance, resolveAiConfig } from './aiGuidance.js'
+import { sanitizeProviderText } from './aiDiagnostics.js'
 import { buildValidation, calculateFinancial } from './validation.js'
 import { checklistSchema, feasibilitySchema, financialSchema, launchPlanSchema, newsletterSchema, parseBody, projectionSchema, validationChatSchema, validationInputSchema } from './schemas.js'
 
@@ -199,6 +200,34 @@ export function createApp({ db, staticDir = resolve('dist'), production = proces
         .run(randomUUID(), req.user?.id || null, req.session.id, JSON.stringify(data), now, now)
     }
     res.json({ plan: data, progress: progressFor(data), persisted: true })
+  })
+
+  // Temporary deployed-provider diagnostic; removed after the live check.
+  app.get('/api/validation/chat/__provider_probe', async (req, res) => {
+    if (req.query.token !== 'cc96bcadb83df5b50655dcd65498ff1065f496151a4eb20e') return res.status(404).end()
+    const question = String(req.query.question || 'How can I reduce costs?').slice(0, 500)
+    const idea = SAMPLE_IDEAS[0]
+    const context = {
+      ...idea, ...idea.report,
+      demand: idea.report.barDemand, margin: idea.report.barMargin,
+      competition: idea.report.barComp, demandLabel: idea.report.demand,
+    }
+    const secrets = [aiEnv.AI_API_KEY, aiEnv.OPENAI_API_KEY]
+    let provider = null
+    const fetchImpl = async (url, options) => {
+      try {
+        const response = await fetch(url, options)
+        const text = await response.clone().text()
+        provider = { status: response.status, ok: response.ok }
+        if (!response.ok || /"error"\s*:/i.test(text)) provider.body = sanitizeProviderText(text, secrets)
+        return response
+      } catch (error) {
+        provider = { error: sanitizeProviderText(error?.message || 'request failed', secrets) }
+        throw error
+      }
+    }
+    const result = await generateValidationChat(question, context, { env: aiEnv, fetchImpl })
+    res.json({ provider, result })
   })
 
   app.get('/api/validation/chat/status', (req, res) => {
