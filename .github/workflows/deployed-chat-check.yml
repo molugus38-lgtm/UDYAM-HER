@@ -1,0 +1,21 @@
+name: Deployed Validation Chat Check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deployed-chat:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node scripts/deployed-chat-check.mjs
+        env:
+          DEPLOYED_URL: https://udyam-her.vercel.app
