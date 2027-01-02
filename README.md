@@ -33,7 +33,7 @@ UDYAM HER is a complete frontend + backend business-validation platform for wome
 - Guest workspaces that become account-owned after registration or login, including isolated Launch Tracker plans
 - Idea creation, listing, detail, editing, checklist updates, and deletion
 - Launch Tracker read/write API with validated tasks, milestones, dates, and progress
-- Validation chat API using the existing OpenAI-compatible provider configuration, with deterministic localized fallback guidance
+- Context-aware Validation AI chat using the existing OpenAI-compatible provider configuration, business/validation/market/financial context, previous messages, deterministic localized fallback guidance, and browser-based microphone/read-aloud controls with pause and stop
 - Deterministic validation scoring with category/city benchmarks and financial outputs
 - Financial simulation API, including loss-making scenarios
 - Multi-month projection API with growth, inflation, break-even, and cash-position calculations
@@ -110,7 +110,7 @@ The repository includes `vercel.json` for the Vite build and `api/index.js` as a
 1. Import `molugus38-lgtm/mytesting` into Vercel and deploy the reviewed branch. The configuration installs dependencies with `npm ci --include=dev --ignore-scripts`, builds with `npm run build`, and uses `dist` as the output directory.
 2. Set `NODE_ENV=production`, `COOKIE_SECURE=true`, and `TRUST_PROXY=true` in the Vercel project environment. The serverless handler defaults `DATABASE_PATH` to `/tmp/udyam-her-vercel.db`.
 3. Optionally set production `ADMIN_EMAIL` and `ADMIN_PASSWORD` in Vercel; no administrator credentials are committed to the repository.
-4. For AI-generated risk and cost narratives, configure `AI_PROVIDER=openai-compatible`, `AI_MODEL`, and a secret `AI_API_KEY` in Vercel. `AI_BASE_URL` defaults to `https://api.openai.com/v1`; set it for a compatible gateway. `OPENAI_API_KEY` and `OPENAI_MODEL` are accepted aliases. Do not commit or paste the key into the repository. If configuration is missing or the provider fails, the UI and downloaded report clearly show deterministic rule-based fallback guidance.
+4. For AI-generated risk/cost narratives and the Validation AI chat, configure `AI_PROVIDER=openai-compatible`, `AI_MODEL`, and a secret `AI_API_KEY` in Vercel. `AI_BASE_URL` defaults to `https://api.openai.com/v1`; set it for a compatible gateway. `OPENAI_API_KEY` and `OPENAI_MODEL` are accepted aliases. Do not commit or paste the key into the repository or chat. The chat status endpoint reports configuration state without exposing the key. If configuration is missing or the provider fails, the UI clearly shows deterministic rule-based fallback guidance. Microphone input and read-aloud use browser speech APIs; language availability depends on the browser and installed voices.
 5. Verify `/api/health`, the home page, registration/login, idea creation, financial planning, and the unified Business Twin section on the deployed URL.
 
 **Persistence note:** Vercel serverless `/tmp` storage is ephemeral and is not shared reliably between function instances. SQLite data can therefore disappear after cold starts or redeployments. The included Vercel deployment is suitable for a demo or evaluation; durable multi-instance production data requires a managed database or a persistent Node host such as the included Render configuration. The optional `server/vercel-proxy.js` utility remains available for deployments that use an external persistent backend.
@@ -138,7 +138,7 @@ cp .env.example .env
 | `AI_PROVIDER` | `openai-compatible` | Narrative provider; only OpenAI-compatible chat completions are supported |
 | `AI_API_KEY` | empty | Secret provider key; stored only in the hosting environment |
 | `AI_BASE_URL` | `https://api.openai.com/v1` | OpenAI-compatible API base URL |
-| `AI_MODEL` | empty | Provider model name; required for AI narrative generation |
+| `AI_MODEL` | empty | Provider model name; required for AI narrative generation and Validation chat |
 
 ## API overview
 
@@ -163,7 +163,8 @@ cp .env.example .env
 | POST | `/api/financial/projections` | Calculate 6–24 month cash-flow projections |
 | POST | `/api/financial/feasibility` | Calculate the complete Business Twin review; optional `generateGuidance: true` requests AI narrative and returns downloadable-report data |
 | GET / PUT | `/api/launch-tracker` | Read or save the current guest/account Launch Tracker plan and progress |
-| POST | `/api/validation/chat` | Ask a Validation question; returns AI output or clearly labeled deterministic fallback guidance |
+| GET | `/api/validation/chat/status` | Report provider configuration state without exposing credentials |
+| POST | `/api/validation/chat` | Ask a Validation question with business, market, financial, and previous-message context; returns AI output or clearly labeled deterministic fallback guidance |
 | GET | `/api/market-insights?sector=all` | Market cards; also supports `d2c` and `services` |
 | POST | `/api/newsletter/subscribe` | Subscribe to the founder brief |
 
@@ -194,4 +195,4 @@ npm run build
 npm audit
 ```
 
-The API test suite covers public endpoints, guest CRUD, checklist persistence, cross-session ownership isolation, registration/login ownership, Launch Tracker persistence and account claiming, Validation chat provider/fallback behavior, role-protected admin access, financial profit/loss calculations, multi-month projections, Business Twin scenarios/ROI/payback, AI-provider success and fallback behavior, report generation, newsletter idempotency, and validation errors. AI providers can revise qualitative risk and cost narratives only; all arithmetic and quantified savings are performed by the backend. The downloaded HTML report can be printed or saved as PDF.
+The API test suite covers public endpoints, guest CRUD, checklist persistence, cross-session ownership isolation, registration/login ownership, Launch Tracker persistence and account claiming, Validation chat provider/fallback behavior, canonical financial/market/history context, invented-figure rejection, role-protected admin access, financial profit/loss calculations, multi-month projections, Business Twin scenarios/ROI/payback, AI-provider success and fallback behavior, report generation, newsletter idempotency, validation errors, and speech language/transcript helpers. For Business Twin, AI providers can revise qualitative risk and cost narratives only; all arithmetic and quantified savings are performed by the backend. The Validation chat rejects numeric figures absent from the supplied context and checks financial labels against backend-calculated values. Browser speech APIs provide microphone input and read-aloud controls; automated voice checks use mocked browser APIs and do not substitute for a physical microphone/audio-device test. The downloaded HTML report can be printed or saved as PDF.

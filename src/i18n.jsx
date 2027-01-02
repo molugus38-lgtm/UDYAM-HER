@@ -137,6 +137,68 @@ for (const [language, values] of Object.entries(supplemental)) {
   Object.assign({ en, hi, te, ta }[language], values)
 }
 
+const chatVoice = {
+  en: {
+    'chat.providerChecking': 'Checking AI provider…', 'chat.providerConfigured': 'AI provider configured',
+    'chat.providerNotConfigured': 'Rule-based fallback available', 'chat.providerUnavailable': 'AI status unavailable',
+    'chat.welcomeLabel': 'Welcome', 'chat.speakMessage': 'Read this response aloud',
+    'chat.microphone': 'Speak question', 'chat.stopListening': 'Stop listening', 'chat.listening': 'Listening… speak now',
+    'chat.voiceUnsupported': 'Voice input is not supported in this browser.',
+    'chat.voiceError': 'Voice input could not start. Check microphone permission and try again.',
+    'chat.speechUnsupported': 'Voice output is not supported in this browser.',
+    'chat.speechError': 'Voice output could not play. Try again.', 'chat.voiceControls': 'Voice controls',
+    'chat.listen': 'Listen', 'chat.pause': 'Pause', 'chat.resume': 'Resume', 'chat.stop': 'Stop',
+    'chat.speaking': 'Reading response…', 'chat.paused': 'Response paused',
+    'chat.voiceDisclaimer': 'Voice availability depends on your browser and installed voices.',
+    'chat.aiDisclaimer': 'AI guidance is educational. Deterministic fallback guidance is shown when the provider is unavailable; verify professional, legal, tax, and funding advice.',
+  },
+  hi: {
+    'chat.providerChecking': 'AI provider जाँच रहे हैं…', 'chat.providerConfigured': 'AI provider configured',
+    'chat.providerNotConfigured': 'नियम-आधारित fallback उपलब्ध', 'chat.providerUnavailable': 'AI status उपलब्ध नहीं',
+    'chat.welcomeLabel': 'स्वागत', 'chat.speakMessage': 'यह जवाब जोर से सुनें',
+    'chat.microphone': 'प्रश्न बोलें', 'chat.stopListening': 'सुनना बंद करें', 'chat.listening': 'सुन रहे हैं… अभी बोलें',
+    'chat.voiceUnsupported': 'इस ब्राउज़र में voice input उपलब्ध नहीं है।',
+    'chat.voiceError': 'voice input शुरू नहीं हो सका। माइक्रोफ़ोन permission जाँचें।',
+    'chat.speechUnsupported': 'इस ब्राउज़र में voice output उपलब्ध नहीं है।',
+    'chat.speechError': 'voice output नहीं चल सका। फिर कोशिश करें।', 'chat.voiceControls': 'voice controls',
+    'chat.listen': 'सुनें', 'chat.pause': 'रोकें', 'chat.resume': 'फिर चलाएँ', 'chat.stop': 'बंद करें',
+    'chat.speaking': 'जवाब पढ़ा जा रहा है…', 'chat.paused': 'जवाब रुका है',
+    'chat.voiceDisclaimer': 'voice की उपलब्धता आपके ब्राउज़र और installed voices पर निर्भर करती है।',
+    'chat.aiDisclaimer': 'AI guidance educational है। provider unavailable होने पर deterministic fallback दिखता है; professional, legal, tax और funding advice verify करें।',
+  },
+  te: {
+    'chat.providerChecking': 'AI providerను తనిఖీ చేస్తున్నారు…', 'chat.providerConfigured': 'AI provider configured',
+    'chat.providerNotConfigured': 'నియమ ఆధారిత fallback అందుబాటులో ఉంది', 'chat.providerUnavailable': 'AI status అందుబాటులో లేదు',
+    'chat.welcomeLabel': 'స్వాగతం', 'chat.speakMessage': 'ఈ సమాధానాన్ని పెద్దగా వినండి',
+    'chat.microphone': 'ప్రశ్నను చెప్పండి', 'chat.stopListening': 'వినడం ఆపండి', 'chat.listening': 'వింటున్నాం… ఇప్పుడు చెప్పండి',
+    'chat.voiceUnsupported': 'ఈ బ్రౌజర్‌లో voice input అందుబాటులో లేదు.',
+    'chat.voiceError': 'voice input ప్రారంభం కాలేదు. microphone permissionను తనిఖీ చేయండి.',
+    'chat.speechUnsupported': 'ఈ బ్రౌజర్‌లో voice output అందుబాటులో లేదు.',
+    'chat.speechError': 'voice output ప్లే కాలేదు. మళ్లీ ప్రయత్నించండి.', 'chat.voiceControls': 'voice controls',
+    'chat.listen': 'వినండి', 'chat.pause': 'ఆపండి', 'chat.resume': 'మళ్లీ ప్రారంభించండి', 'chat.stop': 'ఆపండి',
+    'chat.speaking': 'సమాధానం చదవబడుతోంది…', 'chat.paused': 'సమాధానం ఆపబడింది',
+    'chat.voiceDisclaimer': 'voice లభ్యత మీ బ్రౌజర్ మరియు installed voicesపై ఆధారపడి ఉంటుంది.',
+    'chat.aiDisclaimer': 'AI guidance educational. provider unavailable అయినప్పుడు deterministic fallback కనిపిస్తుంది; professional, legal, tax మరియు funding adviceను verify చేయండి.',
+  },
+  ta: {
+    'chat.providerChecking': 'AI providerஐச் சரிபார்க்கிறோம்…', 'chat.providerConfigured': 'AI provider configured',
+    'chat.providerNotConfigured': 'நெறிமுறை fallback கிடைக்கிறது', 'chat.providerUnavailable': 'AI status கிடைக்கவில்லை',
+    'chat.welcomeLabel': 'வரவேற்பு', 'chat.speakMessage': 'இந்தப் பதிலை உரத்துக் கேளுங்கள்',
+    'chat.microphone': 'கேள்வியைப் பேசுங்கள்', 'chat.stopListening': 'கேட்பதை நிறுத்துங்கள்', 'chat.listening': 'கேட்கிறோம்… இப்போது பேசுங்கள்',
+    'chat.voiceUnsupported': 'இந்த உலாவியில் voice input கிடைக்காது.',
+    'chat.voiceError': 'voice input தொடங்கவில்லை. microphone அனுமதியைச் சரிபார்க்கவும்.',
+    'chat.speechUnsupported': 'இந்த உலாவியில் voice output கிடைக்காது.',
+    'chat.speechError': 'voice output இயங்கவில்லை. மீண்டும் முயற்சிக்கவும்.', 'chat.voiceControls': 'voice controls',
+    'chat.listen': 'கேளுங்கள்', 'chat.pause': 'நிறுத்துங்கள்', 'chat.resume': 'தொடருங்கள்', 'chat.stop': 'நிறுத்துங்கள்',
+    'chat.speaking': 'பதில் வாசிக்கப்படுகிறது…', 'chat.paused': 'பதில் நிறுத்தப்பட்டது',
+    'chat.voiceDisclaimer': 'voice கிடைக்கும் தன்மை உங்கள் உலாவி மற்றும் நிறுவப்பட்ட voicesஐப் பொறுத்தது.',
+    'chat.aiDisclaimer': 'AI guidance கல்வி நோக்கத்திற்கானது. provider unavailable ஆகும்போது deterministic fallback தெரியும்; professional, legal, tax மற்றும் funding adviceஐச் சரிபார்க்கவும்.',
+  },
+}
+for (const [language, values] of Object.entries(chatVoice)) {
+  Object.assign({ en, hi, te, ta }[language], values)
+}
+
 const dictionaries = { en, hi, te, ta }
 const LanguageContext = createContext(null)
 

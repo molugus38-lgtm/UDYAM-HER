@@ -101,21 +101,53 @@ export const launchPlanSchema = z.object({
   })).max(50),
 })
 
+const chatText = (max) => z.string().trim().max(max).optional().default('')
+const chatMoney = (max = 100000000) => z.coerce.number().int().min(0).max(max).optional()
+const chatPillar = () => z.coerce.number().min(0).max(100).optional().default(0)
+
 export const validationChatSchema = z.object({
   question: z.string().trim().min(1).max(500),
   language: z.enum(['en', 'hi', 'te', 'ta']).optional().default('en'),
   context: z.object({
-    name: z.string().trim().max(80).optional().default(''),
-    category: z.string().trim().max(80).optional().default(''),
-    city: z.string().trim().max(80).optional().default(''),
-    score: z.coerce.number().min(0).max(100).optional().default(0),
-    demand: z.coerce.number().min(0).max(100).optional().default(0),
-    margin: z.coerce.number().min(0).max(100).optional().default(0),
-    verdict: z.string().trim().max(80).optional().default(''),
-    breakeven: z.string().trim().max(80).optional().default(''),
-    recommendation: z.string().trim().max(1000).optional().default(''),
+    name: chatText(80),
+    tagline: chatText(140),
+    description: chatText(1200),
+    targetCustomer: chatText(180),
+    category: chatText(80),
+    city: chatText(80),
+    score: chatPillar(),
+    demand: chatPillar(),
+    margin: chatPillar(),
+    competition: z.coerce.number().min(0).max(100).optional(),
+    readiness: z.coerce.number().min(0).max(100).optional(),
+    demandLabel: chatText(80),
+    verdict: chatText(80),
+    capital: chatText(80),
+    breakeven: chatText(80),
+    recommendation: chatText(1000),
     compliance: z.array(z.string().trim().max(200)).max(10).optional().default([]),
+    checklist: z.array(z.object({
+      id: z.string().trim().min(1).max(80),
+      label: z.string().trim().min(1).max(200),
+      completed: z.boolean(),
+    })).max(30).optional().default([]),
+    // Raw inputs are validated here. The chat backend recalculates all derived
+    // financial values with the canonical feasibility engine.
+    startingCapital: chatMoney(),
+    workingCapitalReserve: chatMoney(),
+    monthlyFixedCosts: chatMoney(10000000),
+    averageOrderValue: z.coerce.number().int().min(1).max(10000000).optional(),
+    unitCost: chatMoney(10000000),
+    monthlyOrders: z.coerce.number().int().min(0).max(1000000).optional(),
+    equipmentCost: chatMoney(10000000),
+    inventoryCost: chatMoney(10000000),
+    licenseCost: chatMoney(10000000),
+    marketingCost: chatMoney(10000000),
   }).optional().default({}),
+  history: z.array(z.object({
+    role: z.enum(['user', 'assistant']),
+    text: z.string().trim().min(1).max(1200),
+  })).max(10).optional().default([]),
 })
 
 export function parseBody(schema, body) {

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { logAiConfigDiagnostics, providerErrorDetails, safeEndpoint, safeLabel, sanitizeErrorCode, sanitizeProviderText, writeAiDiagnostic } from './aiDiagnostics.js'
 
 const narrative = (max) => z.string().trim().min(1).max(max).refine(
   (value) => !/[\p{N}₹$€£]/u.test(value),
@@ -47,7 +48,7 @@ export function resolveAiConfig(env = {}) {
 
   try {
     const parsed = new URL(baseUrl)
-    if (!['http:', 'https:'].includes(parsed.protocol) || parsed.username || parsed.password) {
+    if (!['http:', 'https:'].includes(parsed.protocol) || !parsed.hostname || parsed.username || parsed.password || parsed.hash) {
       return { configured: false, reason: 'invalid_base_url', provider, model }
     }
   } catch {
@@ -157,10 +158,43 @@ function mergeProviderGuidance(result, providerGuidance) {
   }
 }
 
+async function readProviderPayload(response) {
+  if (typeof response?.text === 'function') {
+    const text = await response.text()
+    if (!text) return { payload: null, parsed: false, text }
+    try {
+      return { payload: JSON.parse(text), parsed: true, text }
+    } catch (error) {
+      return { payload: null, parsed: false, text, parseError: error }
+    }
+  }
+  // Keep compatibility with small response doubles used by integrations.
+  if (typeof response?.json === 'function') {
+    try {
+      return { payload: await response.json(), parsed: true, text: null }
+    } catch (error) {
+      return { payload: null, parsed: false, text: null, parseError: error }
+    }
+  }
+  return { payload: null, parsed: false, text: null }
+}
+
+function completionEndpoint(baseUrl) {
+  if (!baseUrl) return '[invalid]'
+  try {
+    const url = new URL(baseUrl)
+    const pathname = url.pathname.replace(/\/+$/, '')
+    if (!pathname.endsWith('/chat/completions')) url.pathname = `${pathname}/chat/completions`
+    return url.toString()
+  } catch {
+    return `${baseUrl}/chat/completions`
+  }
+}
+
 /**
  * Shared provider transport for financial guidance and Validation chat. The
  * secret stays in this server-only module; callers receive only parsed payloads
- * or a safe fallback status.
+ * or a safe fallback status. Logs contain metadata and redacted errors only.
  */
 export async function requestAiCompletion({
   config,
@@ -170,37 +204,151 @@ export async function requestAiCompletion({
   maxTokens = 1200,
   temperature = 0.2,
   extras = {},
+  env = {},
+  feature = 'unknown',
+  logger = console,
 } = {}) {
-  if (typeof fetchImpl !== 'function') return { error: 'provider_error' }
-  const endpoint = config.baseUrl.endsWith('/chat/completions')
-    ? config.baseUrl
-    : `${config.baseUrl}/chat/completions`
+  const secrets = [env.AI_API_KEY, env.OPENAI_API_KEY, config?.apiKey]
+  const endpoint = completionEndpoint(config?.baseUrl)
+  const baseFields = {
+    feature,
+    provider: safeLabel(config?.provider),
+    model: safeLabel(config?.model),
+    endpoint: safeEndpoint(endpoint, secrets),
+    apiKeyConfigured: Boolean(config?.apiKey),
+  }
+  const log = (event, fields = {}, level = 'info') => writeAiDiagnostic({
+    event, fields: { ...baseFields, ...fields }, secrets, level, logger,
+  })
+
+  if (config?.configured === false || !config?.apiKey || !config?.model || !config?.baseUrl) {
+    log('request_invalid_config', {
+      status: null, responseParsed: false,
+      errorMessage: 'Provider configuration is incomplete', errorCode: 'missing_configuration',
+    }, 'error')
+    return { error: 'provider_error' }
+  }
+  if (typeof fetchImpl !== 'function') {
+    log('request_error', {
+      status: null, responseParsed: false,
+      errorMessage: 'Fetch implementation is unavailable', errorCode: 'fetch_unavailable',
+    }, 'error')
+    return { error: 'provider_error' }
+  }
+
+  let body
+  let payloadError = null
+  try {
+    if (!Array.isArray(messages) || messages.length === 0) throw new Error('messages must be a non-empty array')
+    body = JSON.stringify({
+      model: config.model,
+      messages,
+      temperature,
+      max_tokens: maxTokens,
+      ...extras,
+    })
+  } catch (error) {
+    payloadError = error
+  }
+  const payloadMetadata = {
+    payloadValid: !payloadError,
+    messageCount: Array.isArray(messages) ? messages.length : 0,
+    maxTokens: Number.isFinite(maxTokens) ? maxTokens : null,
+    temperature: Number.isFinite(temperature) ? temperature : null,
+    responseFormat: safeLabel(extras?.response_format?.type),
+  }
+  if (payloadError) {
+    log('request_payload_invalid', {
+      payload: payloadMetadata,
+      status: null, responseParsed: false,
+      errorMessage: sanitizeProviderText(payloadError.message, secrets),
+      errorCode: 'invalid_payload',
+    }, 'error')
+    return { error: 'provider_error' }
+  }
+  log('request', { payload: payloadMetadata })
+
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
-    const response = await fetchImpl(endpoint, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${config.apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model: config.model,
-        messages,
-        temperature,
-        max_tokens: maxTokens,
-        ...extras,
-      }),
-      signal: controller.signal,
-    })
-    if (!response?.ok) return { error: 'provider_error' }
+    let response
     try {
-      return { payload: await response.json() }
-    } catch {
+      response = await fetchImpl(endpoint, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${config.apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body,
+        signal: controller.signal,
+      })
+    } catch (error) {
+      log('response_error', {
+        status: null, responseParsed: false,
+        errorMessage: sanitizeProviderText(error?.message || 'Network request failed', secrets),
+        errorCode: sanitizeErrorCode(error?.code || error?.name) || 'network_error',
+      }, 'error')
+      return { error: 'provider_error' }
+    }
+
+    const status = Number.isFinite(Number(response?.status)) ? Number(response.status) : null
+    const ok = response?.ok ?? (status !== null && status >= 200 && status < 300)
+    let read = { payload: null, parsed: false }
+    let readError = null
+    try {
+      read = await readProviderPayload(response)
+    } catch (error) {
+      readError = error
+    }
+
+    if (!ok) {
+      const details = providerErrorDetails(read.payload, secrets)
+      const providerMessage = read.parsed
+        ? details.errorMessage
+        : sanitizeProviderText(read.text || read.parseError?.message || 'Provider returned an error', secrets)
+      log('http_error', {
+        status,
+        responseParsed: read.parsed,
+        errorMessage: readError ? sanitizeProviderText(readError.message, secrets) : providerMessage,
+        errorCode: details.errorCode || sanitizeErrorCode(readError?.code) || (status ? `http_${status}` : 'provider_error'),
+      }, 'error')
+      return { error: 'provider_error' }
+    }
+    if (!read.parsed) {
+      log('invalid_response', {
+        status, responseParsed: false,
+        errorMessage: readError ? sanitizeProviderText(readError.message, secrets) : 'Response body was not valid JSON',
+        errorCode: sanitizeErrorCode(readError?.code) || 'invalid_json',
+      }, 'error')
       return { error: 'invalid_response' }
     }
-  } catch {
-    return { error: 'provider_error' }
+
+    const payloadShape = {
+      choices: Array.isArray(read.payload?.choices),
+      error: Boolean(read.payload?.error),
+    }
+    if (payloadShape.error) {
+      const details = providerErrorDetails(read.payload, secrets)
+      log('provider_error', {
+        status, responseParsed: true,
+        errorMessage: details.errorMessage,
+        errorCode: details.errorCode || 'provider_error',
+        payloadShape,
+      }, 'error')
+      return { error: 'provider_error' }
+    }
+    if (!payloadShape.choices) {
+      log('invalid_response', {
+        status, responseParsed: true,
+        errorMessage: 'Provider response did not contain a choices array',
+        errorCode: 'invalid_payload_shape',
+        payloadShape,
+      }, 'error')
+      return { error: 'invalid_response' }
+    }
+
+    log('response_parsed', { status, responseParsed: true, payloadShape })
+    return { payload: read.payload }
   } finally {
     clearTimeout(timer)
   }
@@ -216,19 +364,22 @@ export async function generateAiGuidance(result, {
   fetchImpl = globalThis.fetch,
   requestGuidance = true,
   timeoutMs = 15000,
+  logger = console,
 } = {}) {
   if (!requestGuidance) return fallbackAnalysis(result, 'not_requested')
 
   const config = resolveAiConfig(env)
+  logAiConfigDiagnostics({ env, config, feature: 'financial_guidance', logger })
   if (!config.configured) {
     return fallbackAnalysis(result, 'not_configured', config)
   }
-  if (typeof fetchImpl !== 'function') return fallbackAnalysis(result, 'provider_error', config)
-
   const providerResult = await requestAiCompletion({
     config,
     fetchImpl,
     timeoutMs,
+    env,
+    feature: 'financial_guidance',
+    logger,
     maxTokens: 1200,
     messages: [
       { role: 'system', content: SYSTEM_PROMPT },

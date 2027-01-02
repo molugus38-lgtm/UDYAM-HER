@@ -12,7 +12,7 @@ import { DEFAULT_LAUNCH_PLAN, progressFor } from '../shared/growth.js'
 import { generateValidationChat } from './validationChat.js'
 import { buildProjections } from './projections.js'
 import { buildFeasibility } from './feasibility.js'
-import { generateAiGuidance } from './aiGuidance.js'
+import { generateAiGuidance, resolveAiConfig } from './aiGuidance.js'
 import { buildValidation, calculateFinancial } from './validation.js'
 import { checklistSchema, feasibilitySchema, financialSchema, launchPlanSchema, newsletterSchema, parseBody, projectionSchema, validationChatSchema, validationInputSchema } from './schemas.js'
 
@@ -201,11 +201,26 @@ export function createApp({ db, staticDir = resolve('dist'), production = proces
     res.json({ plan: data, progress: progressFor(data), persisted: true })
   })
 
+  app.get('/api/validation/chat/status', (req, res) => {
+    const config = resolveAiConfig(aiEnv)
+    res.json({
+      status: config.configured ? 'configured' : 'not_configured',
+      configured: config.configured,
+      provider: config.provider || null,
+      model: config.model || null,
+      reason: config.reason || null,
+    })
+  })
+
   app.post('/api/validation/chat', chatLimiter, async (req, res, next) => {
     const { data, error } = parseBody(validationChatSchema, req.body)
     if (error) return res.status(400).json(error)
     try {
-      const response = await generateValidationChat(data.question, data.context, { language: data.language, env: aiEnv })
+      const response = await generateValidationChat(data.question, data.context, {
+        language: data.language,
+        env: aiEnv,
+        history: data.history,
+      })
       res.json(response)
     } catch (caught) {
       next(caught)
