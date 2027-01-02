@@ -156,6 +156,8 @@ test('Validation chat status exposes configuration state without secret material
   assert.equal(response.body.configured, true)
   assert.equal(response.body.status, 'configured')
   assert.equal(response.body.provider, 'openai-compatible')
+  assert.equal(response.body.apiKeyConfigured, true)
+  assert.equal(response.body.baseUrl, 'https://provider.example/v1')
   assert.ok(!Object.hasOwn(response.body, 'apiKey'))
   assert.ok(!JSON.stringify(response.body).includes('test-only-key'))
 })

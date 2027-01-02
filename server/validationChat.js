@@ -395,13 +395,14 @@ export async function generateValidationChat(question, context = {}, {
   const normalizedContext = normalizeValidationContext(context)
   const config = resolveAiConfig(env)
   logAiConfigDiagnostics({ env, config, feature: 'validation_chat', logger })
-  const fallback = (status) => ({
+  const fallback = (status, diagnostic = null) => ({
     message: deterministicMessage(question, normalizedContext, language),
     source: 'deterministic-fallback',
     status,
     provider: config.provider || null,
     model: config.model || null,
     language,
+    ...(diagnostic ? { diagnostic } : {}),
   })
 
   if (!config.configured) return fallback('not_configured')
@@ -428,7 +429,7 @@ export async function generateValidationChat(question, context = {}, {
       },
     ],
   })
-  if (providerResult.error) return fallback(providerResult.error)
+  if (providerResult.error) return fallback(providerResult.error, providerResult.diagnostic)
 
   try {
     const message = responseText(providerResult.payload?.choices?.[0]?.message?.content)

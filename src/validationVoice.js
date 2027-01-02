@@ -30,3 +30,25 @@ export function recognitionTranscript(results) {
     .replace(/\s+/g, ' ')
     .trim()
 }
+
+/** Map browser recognition errors to actionable UI states. */
+export function recognitionErrorKind(error) {
+  const code = typeof error === 'string' ? error : error?.error || error?.name || ''
+  if (['not-allowed', 'service-not-allowed', 'NotAllowedError', 'SecurityError'].includes(code)) return 'permission-denied'
+  if (['audio-capture', 'NotFoundError', 'DevicesNotFoundError', 'NotReadableError', 'TrackStartError'].includes(code)) return 'microphone-unavailable'
+  if (['network', 'NetworkError'].includes(code)) return 'speech-service-unavailable'
+  if (code === 'no-speech') return 'no-speech'
+  if (code === 'language-not-supported') return 'language-unsupported'
+  if (code === 'aborted') return 'aborted'
+  return 'unknown'
+}
+
+/** Map speech-synthesis failures without treating a user stop as an error. */
+export function speechErrorKind(error) {
+  const code = typeof error === 'string' ? error : error?.error || error?.name || ''
+  if (['canceled', 'interrupted'].includes(code)) return 'interrupted'
+  if (['not-allowed', 'NotAllowedError', 'SecurityError'].includes(code)) return 'permission-denied'
+  if (['audio-busy', 'audio-hardware', 'NotReadableError'].includes(code)) return 'audio-unavailable'
+  if (['language-unavailable', 'voice-unavailable'].includes(code)) return 'voice-unavailable'
+  return 'unknown'
+}

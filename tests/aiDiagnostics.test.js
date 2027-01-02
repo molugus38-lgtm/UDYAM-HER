@@ -43,6 +43,9 @@ test('provider diagnostics redact secrets and report HTTP and parsing details', 
 
   assert.equal(result.source, 'deterministic-fallback')
   assert.equal(result.status, 'provider_error')
+  assert.equal(result.diagnostic.httpStatus, 401)
+  assert.equal(result.diagnostic.errorCode, 'invalid_api_key')
+  assert.ok(!JSON.stringify(result.diagnostic).includes(secret))
   const output = lines.join('\n')
   assert.ok(!output.includes(secret))
   assert.ok(!output.includes('What is my profit?'))
@@ -150,6 +153,26 @@ test('provider base URLs reject credentials and fragments but safely handle quer
   assert.equal(requestedUrl, `https://provider.example/v1/chat/completions?api_key=${secret}`)
   assert.ok(!lines.join('\n').includes(secret))
   assert.ok(lines.join('\n').includes('https://provider.example/v1/chat/completions'))
+})
+
+test('provider diagnostics expose sanitized quota failure metadata', async () => {
+  const { lines, logger } = captureLogger()
+  const result = await requestAiCompletion({
+    config: resolveAiConfig(env), env, logger, messages,
+    fetchImpl: async () => new Response(JSON.stringify({
+      error: {
+        message: 'You have no credits remaining. Add credits to continue.',
+        type: 'insufficient_quota', code: 'credit_balance_exhausted',
+      },
+    }), { status: 429, headers: { 'Content-Type': 'application/json' } }),
+  })
+
+  assert.equal(result.error, 'provider_error')
+  assert.equal(result.diagnostic.httpStatus, 429)
+  assert.equal(result.diagnostic.errorCode, 'credit_balance_exhausted')
+  assert.match(result.diagnostic.errorMessage, /no credits remaining/)
+  assert.ok(!lines.join('\n').includes(secret))
+  assert.ok(!JSON.stringify(result).includes(secret))
 })
 
 test('provider diagnostics redact escaped secrets and sensitive endpoint paths', async () => {

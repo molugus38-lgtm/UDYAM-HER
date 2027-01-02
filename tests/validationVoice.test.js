@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { recognitionTranscript, selectSpeechVoice, speechLanguage } from '../src/validationVoice.js'
+import { recognitionErrorKind, recognitionTranscript, selectSpeechVoice, speechErrorKind, speechLanguage } from '../src/validationVoice.js'
 
 test('Voice recognition uses Indian English, Hindi, Telugu, and Tamil locales', () => {
   assert.equal(speechLanguage('en'), 'en-IN')
@@ -29,4 +29,20 @@ test('Speech recognition combines final and interim transcripts into editable te
   ]
   assert.equal(recognitionTranscript(results), 'How can I reduce costs?')
   assert.equal(recognitionTranscript([]), '')
+})
+
+test('Microphone errors distinguish permission, device, service, and speech failures', () => {
+  assert.equal(recognitionErrorKind('not-allowed'), 'permission-denied')
+  assert.equal(recognitionErrorKind({ name: 'NotFoundError' }), 'microphone-unavailable')
+  assert.equal(recognitionErrorKind({ error: 'network' }), 'speech-service-unavailable')
+  assert.equal(recognitionErrorKind({ error: 'no-speech' }), 'no-speech')
+  assert.equal(recognitionErrorKind({ error: 'language-not-supported' }), 'language-unsupported')
+  assert.equal(recognitionErrorKind({ error: 'aborted' }), 'aborted')
+})
+
+test('Speech output errors do not report an intentional stop as a failure', () => {
+  assert.equal(speechErrorKind({ error: 'canceled' }), 'interrupted')
+  assert.equal(speechErrorKind({ error: 'audio-busy' }), 'audio-unavailable')
+  assert.equal(speechErrorKind({ error: 'voice-unavailable' }), 'voice-unavailable')
+  assert.equal(speechErrorKind({ error: 'synthesis-failed' }), 'unknown')
 })

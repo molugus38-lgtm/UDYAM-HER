@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { LoaderCircle, Mic, Pause, Play, Square, Volume2 } from 'lucide-react'
 import { api } from '../api'
 import { useI18n } from '../i18n'
-import { recognitionTranscript, selectSpeechVoice, speechLanguage } from '../validationVoice'
+import { recognitionErrorKind, recognitionTranscript, selectSpeechVoice, speechErrorKind, speechLanguage } from '../validationVoice'
 import { Icon } from './UI'
 import { cx } from '../utils'
 
@@ -45,6 +45,7 @@ export default function ValidationChat({ idea = null }) {
   const { t, language } = useI18n()
   const idRef = useRef(0)
   const recognitionRef = useRef(null)
+  const recognitionTimeoutRef = useRef(null)
   const utteranceRef = useRef(null)
   const welcome = () => ({
     id: `welcome-${Date.now()}-${idRef.current++}`, role: 'assistant', source: 'welcome',
@@ -60,7 +61,13 @@ export default function ValidationChat({ idea = null }) {
   const [spokenMessageId, setSpokenMessageId] = useState(null)
   const [voiceError, setVoiceError] = useState('')
 
+  const clearRecognitionTimeout = () => {
+    if (recognitionTimeoutRef.current) clearTimeout(recognitionTimeoutRef.current)
+    recognitionTimeoutRef.current = null
+  }
+
   const stopListening = () => {
+    clearRecognitionTimeout()
     const recognition = recognitionRef.current
     recognitionRef.current = null
     if (recognition) {
@@ -77,8 +84,10 @@ export default function ValidationChat({ idea = null }) {
   }
 
   useEffect(() => {
+    clearRecognitionTimeout()
     recognitionRef.current?.abort()
     recognitionRef.current = null
+    utteranceRef.current = null
     if (typeof window !== 'undefined' && window.speechSynthesis) window.speechSynthesis.cancel()
     setMessages([welcome()]); setInput(''); setError(''); setVoiceError('')
     setListening(false); setSpeechStatus('idle'); setSpokenMessageId(null)
@@ -94,6 +103,7 @@ export default function ValidationChat({ idea = null }) {
   }, [idea?.id])
 
   useEffect(() => () => {
+    clearRecognitionTimeout()
     recognitionRef.current?.abort()
     if (typeof window !== 'undefined' && window.speechSynthesis) window.speechSynthesis.cancel()
   }, [])
@@ -109,9 +119,22 @@ export default function ValidationChat({ idea = null }) {
       const response = await api.post('/api/validation/chat', {
         question, language, context: contextFor(idea), history: previousMessages,
       })
+      const diagnostic = response.diagnostic || null
+      if (response.source === 'deterministic-fallback') {
+        const quota = ['credit_balance_exhausted', 'insufficient_quota'].includes(diagnostic?.errorCode)
+        setProviderStatus(response.status === 'not_configured' ? 'not_configured' : quota ? 'quota' : 'unavailable')
+        if (response.status !== 'not_configured') {
+          setError(quota
+            ? t('chat.providerQuota', 'AI provider has no credits remaining. Add credits or configure a working API key; showing rule-based guidance instead.')
+            : t('chat.providerError', 'AI provider could not generate a response. Rule-based guidance is shown instead.'))
+        }
+      } else if (response.source === 'ai') {
+        setProviderStatus('configured')
+        setError('')
+      }
       setMessages((current) => [...current, {
         id: `assistant-${Date.now()}-${idRef.current++}`, role: 'assistant', text: response.message,
-        source: response.source, status: response.status, provider: response.provider, model: response.model,
+        source: response.source, status: response.status, provider: response.provider, model: response.model, diagnostic,
       }])
     } catch (caught) {
       setError(caught.message)
@@ -120,11 +143,13 @@ export default function ValidationChat({ idea = null }) {
   }
 
   const toggleListening = () => {
-    if (listening) { stopListening(); return }
+    // Use the ref rather than state so a quick second click cannot start two
+    // recognizers while the browser permission prompt is still opening.
+    if (recognitionRef.current) { stopListening(); return }
     if (typeof window === 'undefined') return
     const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition
     if (!Recognition) {
-      setVoiceError(t('chat.voiceUnsupported', 'Voice input is not supported in this browser.'))
+      setVoiceError(t('chat.voiceUnsupported', 'Voice input is not supported in this browser. You can type your question instead.'))
       return
     }
     stopSpeech(); setVoiceError('')
@@ -133,30 +158,73 @@ export default function ValidationChat({ idea = null }) {
     recognition.lang = speechLanguage(language)
     recognition.continuous = false
     recognition.interimResults = true
+    let receivedResult = false
+    let failed = false
+    const fail = (error) => {
+      if (recognitionRef.current !== recognition) return
+      clearRecognitionTimeout()
+      const kind = recognitionErrorKind(error)
+      setListening(false)
+      recognitionRef.current = null
+      if (kind === 'aborted') return
+      failed = true
+      const copy = {
+        'permission-denied': t('chat.microphoneDenied', 'Microphone access was denied. Allow microphone permission in your browser settings and try again.'),
+        'microphone-unavailable': t('chat.microphoneUnavailable', 'No working microphone was found. Connect a microphone and try again.'),
+        'speech-service-unavailable': t('chat.speechServiceUnavailable', 'Speech recognition is unavailable. Check your connection and try again.'),
+        'no-speech': t('chat.noSpeech', 'No speech was detected. Try again and speak clearly.'),
+        'language-unsupported': t('chat.languageUnsupported', 'Speech recognition does not support this language in your browser. You can type your question instead.'),
+        unknown: t('chat.voiceError', 'Voice input could not start. Check microphone permission and try again.'),
+      }
+      setVoiceError(copy[kind] || copy.unknown)
+    }
     recognition.onstart = () => {
       if (recognitionRef.current === recognition) setListening(true)
     }
     recognition.onresult = (event) => {
-      if (recognitionRef.current === recognition) setInput(recognitionTranscript(event.results))
-    }
-    recognition.onerror = (event) => {
       if (recognitionRef.current !== recognition) return
-      if (event.error !== 'aborted') setVoiceError(t('chat.voiceError', 'Voice input could not start. Check microphone permission and try again.'))
-      setListening(false)
+      receivedResult = true
+      // The input remains editable; recognition only populates its value.
+      setInput(recognitionTranscript(event.results))
+      setVoiceError('')
     }
+    recognition.onerror = fail
     recognition.onend = () => {
       if (recognitionRef.current !== recognition) return
+      clearRecognitionTimeout()
       recognitionRef.current = null
       setListening(false)
+      if (!receivedResult && !failed) setVoiceError(t('chat.noSpeech', 'No speech was detected. Try again and speak clearly.'))
     }
+    recognitionTimeoutRef.current = setTimeout(() => {
+      if (recognitionRef.current !== recognition) return
+      failed = true
+      recognitionRef.current = null
+      setListening(false)
+      setVoiceError(t('chat.speechServiceUnavailable', 'Speech recognition is unavailable. Check your connection and try again.'))
+      try { recognition.abort() } catch { /* The recognizer may already have ended. */ }
+    }, 20000)
     try {
-      recognition.start()
+      // Start synchronously in the click handler so browsers can show their
+      // microphone permission prompt without losing user activation.
       setListening(true)
-    } catch {
-      recognitionRef.current = null
-      setListening(false)
-      setVoiceError(t('chat.voiceError', 'Voice input could not start. Check microphone permission and try again.'))
+      recognition.start()
+    } catch (error) {
+      clearRecognitionTimeout()
+      fail(error)
+      if (recognitionRef.current === recognition) recognitionRef.current = null
     }
+  }
+
+  const speechErrorMessage = (error) => {
+    const kind = speechErrorKind(error)
+    const copy = {
+      'permission-denied': t('chat.speechPermissionDenied', 'Voice output is not allowed by this browser. Check its audio or speech settings and try again.'),
+      'audio-unavailable': t('chat.audioUnavailable', 'No working audio output was found. Check your speaker or audio device and try again.'),
+      'voice-unavailable': t('chat.voiceUnavailable', 'The requested voice is unavailable. Try another language or use the browser default voice.'),
+      unknown: t('chat.speechError', 'Voice output could not play. Try again.'),
+    }
+    return copy[kind] || copy.unknown
   }
 
   const speak = (text, messageId) => {
@@ -167,8 +235,10 @@ export default function ValidationChat({ idea = null }) {
       setVoiceError(t('chat.speechUnsupported', 'Voice output is not supported in this browser.'))
       return
     }
-    synthesis.cancel()
+    stopListening()
+    // Clear the old ref before cancel so its interruption event is ignored.
     utteranceRef.current = null
+    synthesis.cancel()
     const utterance = new Utterance(text)
     utterance.lang = speechLanguage(language)
     try {
@@ -179,6 +249,12 @@ export default function ValidationChat({ idea = null }) {
       if (utteranceRef.current !== utterance) return
       setSpeechStatus('speaking'); setSpokenMessageId(messageId)
     }
+    utterance.onpause = () => {
+      if (utteranceRef.current === utterance) setSpeechStatus('paused')
+    }
+    utterance.onresume = () => {
+      if (utteranceRef.current === utterance) setSpeechStatus('speaking')
+    }
     utterance.onend = () => {
       if (utteranceRef.current !== utterance) return
       setSpeechStatus('idle'); setSpokenMessageId(null); utteranceRef.current = null
@@ -187,25 +263,30 @@ export default function ValidationChat({ idea = null }) {
       if (utteranceRef.current !== utterance) return
       utteranceRef.current = null
       setSpeechStatus('idle'); setSpokenMessageId(null)
-      if (!['canceled', 'interrupted'].includes(event?.error)) setVoiceError(t('chat.speechError', 'Voice output could not play. Try again.'))
+      if (speechErrorKind(event) !== 'interrupted') setVoiceError(speechErrorMessage(event))
     }
     utteranceRef.current = utterance
     setVoiceError(''); setSpeechStatus('speaking'); setSpokenMessageId(messageId)
-    try { synthesis.speak(utterance) } catch {
+    try { synthesis.speak(utterance) } catch (error) {
       utteranceRef.current = null
       setSpeechStatus('idle'); setSpokenMessageId(null)
-      setVoiceError(t('chat.speechError', 'Voice output could not play. Try again.'))
+      setVoiceError(speechErrorMessage(error))
     }
   }
 
   const pauseOrResume = () => {
-    if (typeof window === 'undefined' || !window.speechSynthesis) return
-    if (speechStatus === 'paused') {
-      window.speechSynthesis.resume()
-      setSpeechStatus('speaking')
-    } else if (speechStatus === 'speaking') {
-      window.speechSynthesis.pause()
-      setSpeechStatus('paused')
+    if (typeof window === 'undefined' || !window.speechSynthesis || !utteranceRef.current) return
+    const synthesis = window.speechSynthesis
+    try {
+      if (synthesis.paused || speechStatus === 'paused') {
+        synthesis.resume()
+        setSpeechStatus('speaking')
+      } else {
+        synthesis.pause()
+        setSpeechStatus('paused')
+      }
+    } catch (error) {
+      setVoiceError(speechErrorMessage(error))
     }
   }
 
@@ -220,9 +301,11 @@ export default function ValidationChat({ idea = null }) {
     ? t('chat.providerConfigured', 'AI provider configured')
     : providerStatus === 'not_configured'
       ? t('chat.providerNotConfigured', 'Rule-based fallback available')
-      : providerStatus === 'unavailable'
-        ? t('chat.providerUnavailable', 'AI status unavailable')
-        : t('chat.providerChecking', 'Checking AI provider…')
+      : providerStatus === 'quota'
+        ? t('chat.providerQuotaShort', 'AI provider quota exhausted')
+        : providerStatus === 'unavailable'
+          ? t('chat.providerUnavailable', 'AI status unavailable')
+          : t('chat.providerChecking', 'Checking AI provider…')
   const voiceStatus = listening
     ? t('chat.listening', 'Listening… speak now')
     : voiceError || (speechStatus === 'speaking'
@@ -244,7 +327,7 @@ export default function ValidationChat({ idea = null }) {
             : message.source === 'error' ? t('chat.error', 'The chat could not be reached. Please try again.')
               : message.source === 'welcome' ? t('chat.welcomeLabel', 'Welcome') : ''
         return <div key={message.id} data-chat-role={message.role} data-chat-source={message.source || ''} className={cx('max-w-[92%] rounded-lg p-3 font-body text-body-md', message.role === 'user' ? 'ml-auto bg-light-primary text-light-on-primary' : 'bg-light-surface-container-lowest text-light-on-surface')}>
-          {message.role === 'assistant' && <div className="mb-1 flex flex-wrap items-center gap-2"><span className="font-body text-label-sm font-semibold">{sourceLabel}</span>{message.source === 'deterministic-fallback' && <span data-chat-status={message.status} className="rounded-full bg-warning-container px-2 py-0.5 font-body text-label-sm text-on-warning-container">{message.status}</span>}{message.source !== 'error' && <button type="button" data-speak-message={message.id} data-speaking={spokenMessageId === message.id ? 'true' : 'false'} aria-pressed={spokenMessageId === message.id} onClick={() => speak(message.text, message.id)} aria-label={t('chat.speakMessage', 'Read this response aloud')} title={t('chat.speakMessage', 'Read this response aloud')} className="ml-auto inline-flex h-8 w-8 items-center justify-center rounded-full text-light-primary hover:bg-light-primary-container"><Volume2 className="h-4 w-4" aria-hidden="true" /></button>}</div>}
+          {message.role === 'assistant' && <div className="mb-1 flex flex-wrap items-center gap-2"><span className="font-body text-label-sm font-semibold">{sourceLabel}</span>{message.source === 'deterministic-fallback' && <span data-chat-status={message.status} data-chat-error-code={message.diagnostic?.errorCode || ''} className="rounded-full bg-warning-container px-2 py-0.5 font-body text-label-sm text-on-warning-container">{message.status}{message.diagnostic?.errorCode ? ` · ${message.diagnostic.errorCode}` : ''}</span>}{message.source !== 'error' && <button type="button" data-speak-message={message.id} data-speaking={spokenMessageId === message.id ? 'true' : 'false'} aria-pressed={spokenMessageId === message.id} onClick={() => speak(message.text, message.id)} aria-label={t('chat.speakMessage', 'Read this response aloud')} title={t('chat.speakMessage', 'Read this response aloud')} className="ml-auto inline-flex h-8 w-8 items-center justify-center rounded-full text-light-primary hover:bg-light-primary-container"><Volume2 className="h-4 w-4" aria-hidden="true" /></button>}</div>}
           <p className="whitespace-pre-wrap">{message.text}</p>
         </div>
       })}
@@ -258,8 +341,8 @@ export default function ValidationChat({ idea = null }) {
     </form>
     <div className="mt-3 flex flex-wrap items-center gap-2" aria-label={t('chat.voiceControls', 'Voice controls')}>
       <button id="speak-latest-response" data-speak-latest type="button" disabled={!latestAssistant || sending} onClick={() => latestAssistant && speak(latestAssistant.text, latestAssistant.id)} className="inline-flex items-center gap-2 rounded-full border border-light-primary px-3 py-2 font-body text-label-sm text-light-primary hover:bg-light-primary-container disabled:opacity-50"><Volume2 className="h-4 w-4" aria-hidden="true" />{t('chat.listen', 'Listen')}</button>
-      <button id="pause-speech" data-pause-speech type="button" disabled={!latestAssistant || !['speaking', 'paused'].includes(speechStatus)} onClick={pauseOrResume} className="inline-flex items-center gap-2 rounded-full border border-light-outline-variant px-3 py-2 font-body text-label-sm text-light-primary hover:bg-light-primary-container disabled:opacity-50">{speechStatus === 'paused' ? <Play className="h-4 w-4" aria-hidden="true" /> : <Pause className="h-4 w-4" aria-hidden="true" />}{speechStatus === 'paused' ? t('chat.resume', 'Resume') : t('chat.pause', 'Pause')}</button>
-      <button id="stop-speech" data-stop-speech type="button" disabled={!latestAssistant && !listening && speechStatus === 'idle'} onClick={() => { stopListening(); stopSpeech(); setVoiceError('') }} className="inline-flex items-center gap-2 rounded-full border border-light-outline-variant px-3 py-2 font-body text-label-sm text-light-primary hover:bg-light-primary-container disabled:opacity-50"><Square className="h-4 w-4" aria-hidden="true" />{t('chat.stop', 'Stop')}</button>
+      <button id="pause-speech" data-pause-speech type="button" disabled={!spokenMessageId || !['speaking', 'paused'].includes(speechStatus)} onClick={pauseOrResume} className="inline-flex items-center gap-2 rounded-full border border-light-outline-variant px-3 py-2 font-body text-label-sm text-light-primary hover:bg-light-primary-container disabled:opacity-50">{speechStatus === 'paused' ? <Play className="h-4 w-4" aria-hidden="true" /> : <Pause className="h-4 w-4" aria-hidden="true" />}{speechStatus === 'paused' ? t('chat.resume', 'Resume') : t('chat.pause', 'Pause')}</button>
+      <button id="stop-speech" data-stop-speech type="button" disabled={!spokenMessageId && !listening && speechStatus === 'idle'} onClick={() => { stopListening(); stopSpeech(); setVoiceError('') }} className="inline-flex items-center gap-2 rounded-full border border-light-outline-variant px-3 py-2 font-body text-label-sm text-light-primary hover:bg-light-primary-container disabled:opacity-50"><Square className="h-4 w-4" aria-hidden="true" />{t('chat.stop', 'Stop')}</button>
     </div>
     <p role={voiceError ? 'alert' : 'status'} data-voice-status={speechStatus} data-listening={listening} className="mt-2 font-body text-label-sm text-light-on-surface-variant">{voiceStatus}</p>
     {error && <p role="alert" className="mt-3 font-body text-label-lg text-error">{error}</p>}

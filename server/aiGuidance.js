@@ -58,7 +58,7 @@ export function resolveAiConfig(env = {}) {
   return { configured: true, provider, model, baseUrl, apiKey }
 }
 
-function fallbackAnalysis(result, status, config = {}) {
+function fallbackAnalysis(result, status, config = {}, diagnostic = null) {
   return {
     ...result.analysis,
     guidance: {
@@ -67,6 +67,7 @@ function fallbackAnalysis(result, status, config = {}) {
       provider: config.provider || null,
       model: config.model || null,
       message: FALLBACK_MESSAGES[status] || FALLBACK_MESSAGES.provider_error,
+      ...(diagnostic ? { diagnostic } : {}),
     },
   }
 }
@@ -220,20 +221,28 @@ export async function requestAiCompletion({
   const log = (event, fields = {}, level = 'info') => writeAiDiagnostic({
     event, fields: { ...baseFields, ...fields }, secrets, level, logger,
   })
+  const failure = (error, httpStatus = null, errorCode = 'provider_error', errorMessage = 'Provider request failed') => ({
+    error,
+    diagnostic: {
+      httpStatus,
+      errorCode: sanitizeErrorCode(errorCode) || 'provider_error',
+      errorMessage: sanitizeProviderText(errorMessage, secrets),
+    },
+  })
 
   if (config?.configured === false || !config?.apiKey || !config?.model || !config?.baseUrl) {
     log('request_invalid_config', {
       status: null, responseParsed: false,
       errorMessage: 'Provider configuration is incomplete', errorCode: 'missing_configuration',
     }, 'error')
-    return { error: 'provider_error' }
+    return failure('provider_error', null, 'missing_configuration', 'Provider configuration is incomplete')
   }
   if (typeof fetchImpl !== 'function') {
     log('request_error', {
       status: null, responseParsed: false,
       errorMessage: 'Fetch implementation is unavailable', errorCode: 'fetch_unavailable',
     }, 'error')
-    return { error: 'provider_error' }
+    return failure('provider_error', null, 'fetch_unavailable', 'Fetch implementation is unavailable')
   }
 
   let body
@@ -264,7 +273,7 @@ export async function requestAiCompletion({
       errorMessage: sanitizeProviderText(payloadError.message, secrets),
       errorCode: 'invalid_payload',
     }, 'error')
-    return { error: 'provider_error' }
+    return failure('provider_error', null, 'invalid_payload', payloadError.message)
   }
   log('request', { payload: payloadMetadata })
 
@@ -288,7 +297,7 @@ export async function requestAiCompletion({
         errorMessage: sanitizeProviderText(error?.message || 'Network request failed', secrets),
         errorCode: sanitizeErrorCode(error?.code || error?.name) || 'network_error',
       }, 'error')
-      return { error: 'provider_error' }
+      return failure('provider_error', null, sanitizeErrorCode(error?.code || error?.name) || 'network_error', error?.message || 'Network request failed')
     }
 
     const status = Number.isFinite(Number(response?.status)) ? Number(response.status) : null
@@ -306,13 +315,15 @@ export async function requestAiCompletion({
       const providerMessage = read.parsed
         ? details.errorMessage
         : sanitizeProviderText(read.text || read.parseError?.message || 'Provider returned an error', secrets)
+      const errorCode = details.errorCode || sanitizeErrorCode(readError?.code) || (status ? `http_${status}` : 'provider_error')
+      const errorMessage = readError ? readError.message : providerMessage
       log('http_error', {
         status,
         responseParsed: read.parsed,
-        errorMessage: readError ? sanitizeProviderText(readError.message, secrets) : providerMessage,
-        errorCode: details.errorCode || sanitizeErrorCode(readError?.code) || (status ? `http_${status}` : 'provider_error'),
+        errorMessage: sanitizeProviderText(errorMessage, secrets),
+        errorCode,
       }, 'error')
-      return { error: 'provider_error' }
+      return failure('provider_error', status, errorCode, errorMessage)
     }
     if (!read.parsed) {
       log('invalid_response', {
@@ -320,7 +331,7 @@ export async function requestAiCompletion({
         errorMessage: readError ? sanitizeProviderText(readError.message, secrets) : 'Response body was not valid JSON',
         errorCode: sanitizeErrorCode(readError?.code) || 'invalid_json',
       }, 'error')
-      return { error: 'invalid_response' }
+      return failure('invalid_response', status, sanitizeErrorCode(readError?.code) || 'invalid_json', readError?.message || 'Response body was not valid JSON')
     }
 
     const payloadShape = {
@@ -335,7 +346,7 @@ export async function requestAiCompletion({
         errorCode: details.errorCode || 'provider_error',
         payloadShape,
       }, 'error')
-      return { error: 'provider_error' }
+      return failure('provider_error', status, details.errorCode || 'provider_error', details.errorMessage)
     }
     if (!payloadShape.choices) {
       log('invalid_response', {
@@ -344,7 +355,7 @@ export async function requestAiCompletion({
         errorCode: 'invalid_payload_shape',
         payloadShape,
       }, 'error')
-      return { error: 'invalid_response' }
+      return failure('invalid_response', status, 'invalid_payload_shape', 'Provider response did not contain a choices array')
     }
 
     log('response_parsed', { status, responseParsed: true, payloadShape })
@@ -387,7 +398,7 @@ export async function generateAiGuidance(result, {
     ],
     extras: { response_format: { type: 'json_object' } },
   })
-  if (providerResult.error) return fallbackAnalysis(result, providerResult.error, config)
+  if (providerResult.error) return fallbackAnalysis(result, providerResult.error, config, providerResult.diagnostic)
 
   try {
     const providerGuidance = parseProviderJson(providerResult.payload?.choices?.[0]?.message?.content)
