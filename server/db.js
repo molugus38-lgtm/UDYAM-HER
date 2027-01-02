@@ -53,10 +53,21 @@ export function createDatabase(filename = process.env.DATABASE_PATH || resolve('
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
+    CREATE TABLE IF NOT EXISTS launch_plans (
+      id TEXT PRIMARY KEY,
+      user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
+      session_id TEXT NOT NULL,
+      plan_json TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
     CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
     CREATE INDEX IF NOT EXISTS idx_sessions_expiry ON sessions(expires_at);
     CREATE INDEX IF NOT EXISTS idx_ideas_user ON ideas(user_id);
     CREATE INDEX IF NOT EXISTS idx_ideas_session ON ideas(session_id);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_launch_plans_user ON launch_plans(user_id) WHERE user_id IS NOT NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_launch_plans_guest_session ON launch_plans(session_id) WHERE user_id IS NULL;
   `)
   // Keep existing databases compatible when adding role-based access.
   const userColumns = db.pragma('table_info(users)')
@@ -64,6 +75,22 @@ export function createDatabase(filename = process.env.DATABASE_PATH || resolve('
     db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'founder'")
   }
   return db
+}
+
+export function workspaceLaunchPlan(db, req) {
+  if (req.user) {
+    return db.prepare('SELECT * FROM launch_plans WHERE user_id = ?').get(req.user.id) || null
+  }
+  return db.prepare('SELECT * FROM launch_plans WHERE session_id = ? AND user_id IS NULL').get(req.session.id) || null
+}
+
+// Keep a guest plan when it can become the account's first plan. If the
+// account already has a plan, leave the guest plan intact for the next guest
+// session rather than silently overwriting either workspace.
+export function claimGuestLaunchPlan(db, sessionId, userId) {
+  const accountPlan = db.prepare('SELECT id FROM launch_plans WHERE user_id = ?').get(userId)
+  if (accountPlan) return
+  db.prepare('UPDATE launch_plans SET user_id = ? WHERE session_id = ? AND user_id IS NULL').run(userId, sessionId)
 }
 
 export function serializeIdea(row) {

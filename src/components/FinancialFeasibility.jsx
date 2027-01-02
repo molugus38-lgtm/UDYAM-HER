@@ -8,6 +8,8 @@ import { firstName } from '../personalization'
 import { downloadFeasibilityCsv, downloadFeasibilityReport } from '../feasibilityReport'
 import { Icon } from './UI'
 import FinancialFeasibilityCharts from './FinancialFeasibilityCharts'
+import BusinessTwinDecision from './BusinessTwinDecision'
+import { useI18n } from '../i18n'
 
 const SUBSECTIONS = [
   { id: 'financial-inputs', label: 'Financial Inputs' },
@@ -53,6 +55,7 @@ export default function FinancialFeasibility({
   onOpenFull,
   user = null,
 }) {
+  const { t } = useI18n()
   const [form, setForm] = useState(() => inputsFor(idea, seed))
   const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -148,7 +151,7 @@ export default function FinancialFeasibility({
   const downloadReport = () => {
     if (!result || loading || error) return
     downloadFeasibilityReport(result)
-    setNotice('Financial feasibility report downloaded. Open it to print or save as PDF.')
+    setNotice('Business Twin report downloaded. Open it to print or save as PDF.')
   }
   const downloadCsv = () => {
     if (!result || loading || error) return
@@ -171,12 +174,14 @@ export default function FinancialFeasibility({
 
   return <section id="financial-feasibility" role="tabpanel" aria-labelledby="tab-financial-feasibility" tabIndex={0} hidden={hidden} className="reveal-section mx-auto max-w-7xl px-gutter-md py-16 md:px-gutter-xl md:py-20">
     <div className="mb-gutter-xl max-w-3xl">
-      <span className="font-body text-label-sm uppercase tracking-wider text-light-primary">Financial Feasibility</span>
-      <h2 className="mt-gutter-xs text-balance font-headline text-headline-lg-mobile text-light-on-surface md:text-headline-lg">Know the numbers before you invest.</h2>
-      <p className="mt-gutter-sm text-pretty font-body text-body-lg text-light-on-surface-variant">Enter your assumptions once, then explore the dashboard, AI explanation, scenarios, and report from one shared financial dataset.</p>
+      <span className="font-body text-label-sm uppercase tracking-wider text-light-primary">{t('businessTwin.title', 'Business Twin')}</span>
+      <h2 className="mt-gutter-xs text-balance font-headline text-headline-lg-mobile text-light-on-surface md:text-headline-lg">{t('businessTwin.title', 'Business Twin')} · {t('businessTwin.subtitle', 'Simulation & Testing')}</h2>
+      <p className="mt-gutter-sm text-pretty font-body text-body-lg text-light-on-surface-variant">{t('businessTwin.description', 'Validate inputs, modify assumptions, simulate scenarios, compare outcomes, and decide your next step.')}</p>
     </div>
 
-    <nav aria-label="Financial Feasibility subsections" className="mb-gutter-xl flex flex-wrap gap-2 rounded-xl border border-light-outline-variant bg-light-surface-container-low p-2">
+    <div data-business-twin-workflow aria-label="Business Twin workflow" className="mb-gutter-lg flex flex-wrap gap-2">{[['businessTwin.validate', 'Validate inputs'], ['businessTwin.modify', 'Modify'], ['businessTwin.simulate', 'Simulate'], ['businessTwin.compare', 'Compare scenarios'], ['businessTwin.decide', 'Decide']].map(([key, fallback], index) => <span key={key} className="inline-flex items-center gap-2 rounded-full bg-light-primary-container px-3 py-1.5 font-body text-label-sm text-light-on-primary-container"><span className="font-mono">{index + 1}</span>{t(key, fallback)}</span>)}</div>
+
+    <nav aria-label="Business Twin subsections" className="mb-gutter-xl flex flex-wrap gap-2 rounded-xl border border-light-outline-variant bg-light-surface-container-low p-2">
       {SUBSECTIONS.map((item, index) => <a key={item.id} href={`#${item.id}`} onClick={(event) => scrollToSubsection(event, item.id)} className="inline-flex items-center gap-2 rounded-full bg-light-surface-container-lowest px-3 py-2 font-body text-label-lg text-light-primary transition hover:bg-light-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary"><span className="grid h-5 w-5 place-items-center rounded-full bg-light-primary-container font-mono text-label-sm">{index + 1}</span>{item.label}</a>)}
     </nav>
 
@@ -224,6 +229,8 @@ export default function FinancialFeasibility({
         error={error}
       />
     </motion.div>}
+
+    {result && <BusinessTwinDecision result={result} form={form} selectedScenario={selectedScenario} />}
 
     {error && result && <p className="mt-gutter-md rounded-md bg-warning-container p-gutter-md font-body text-label-lg text-on-warning-container" role="alert">{error} The previous shared analysis is shown; correct the inputs to recalculate and enable downloads.</p>}
     {notice && <p className="mt-gutter-md rounded-md bg-success-container p-gutter-md font-body text-label-lg text-on-success-container" role="status">{notice}</p>}
@@ -375,7 +382,7 @@ function DownloadReport({ result, onDownloadReport, onDownloadCsv, loading, erro
   return <section id="download-report" aria-labelledby="download-report-heading" className="scroll-mt-24 rounded-xl border border-light-outline-variant bg-light-surface-container-lowest p-gutter-lg shadow-sm">
     <SubsectionHeading number="5" title="Download Report" id="download-report-heading" description="Take the same calculated results, AI guidance, scenarios, and monthly projections with you." />
     <div className="mt-gutter-xl grid grid-cols-1 gap-gutter-md md:grid-cols-2">
-      <article className="rounded-lg border border-light-outline-variant bg-light-surface-container-low p-gutter-lg"><Icon name="arrow_downward" className="h-6 w-6 text-light-primary" /><h3 className="mt-2 font-headline text-title-md text-light-on-surface">Financial feasibility report</h3><p className="mt-2 font-body text-body-md text-light-on-surface-variant">A portable HTML report with inputs, dashboard metrics, AI guidance, scenarios, and monthly projections. Open it to print or save as PDF.</p><button id="assistant-download-report" type="button" data-assistant-report onClick={onDownloadReport} disabled={disabled} className="mt-gutter-md inline-flex items-center justify-center gap-2 rounded-full bg-light-primary px-gutter-lg py-3 font-body text-label-lg text-light-on-primary transition hover:-translate-y-0.5 hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50"><Icon name="arrow_downward" className="h-4 w-4" />Download report</button></article>
+      <article className="rounded-lg border border-light-outline-variant bg-light-surface-container-low p-gutter-lg"><Icon name="arrow_downward" className="h-6 w-6 text-light-primary" /><h3 className="mt-2 font-headline text-title-md text-light-on-surface">Business Twin report</h3><p className="mt-2 font-body text-body-md text-light-on-surface-variant">A portable HTML report with inputs, dashboard metrics, AI guidance, scenarios, and monthly projections. Open it to print or save as PDF.</p><button id="assistant-download-report" type="button" data-assistant-report onClick={onDownloadReport} disabled={disabled} className="mt-gutter-md inline-flex items-center justify-center gap-2 rounded-full bg-light-primary px-gutter-lg py-3 font-body text-label-lg text-light-on-primary transition hover:-translate-y-0.5 hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50"><Icon name="arrow_downward" className="h-4 w-4" />Download report</button></article>
       <article className="rounded-lg border border-light-outline-variant bg-light-surface-container-low p-gutter-lg"><Icon name="format_quote" className="h-6 w-6 text-light-secondary" /><h3 className="mt-2 font-headline text-title-md text-light-on-surface">Monthly scenario data</h3><p className="mt-2 font-body text-body-md text-light-on-surface-variant">Download all three scenarios as CSV for further analysis in a spreadsheet.</p><button id="assistant-download-csv" type="button" onClick={onDownloadCsv} disabled={disabled} className="mt-gutter-md inline-flex items-center justify-center gap-2 rounded-full border border-light-outline-variant bg-light-surface-container-lowest px-gutter-lg py-3 font-body text-label-lg text-light-primary transition hover:bg-light-primary-container disabled:cursor-not-allowed disabled:opacity-50"><Icon name="format_quote" className="h-4 w-4" />Export CSV</button></article>
     </div>
     <div className="mt-gutter-xl flex items-start gap-gutter-sm rounded-md bg-light-tertiary-container p-gutter-md text-light-on-tertiary-container"><Icon name="alert" className="mt-0.5 h-5 w-5 shrink-0" /><p className="font-body text-body-md"><strong>Planning estimate, not financial advice.</strong> {result.methodology} {result.analysis.guidance?.message || 'AI narrative is qualitative; all financial values and quantified savings are calculated by the backend.'} Verify taxes, licences and assumptions with a qualified professional before investing.</p></div>
@@ -391,7 +398,7 @@ function ResultError({ message, onRetry }) {
 }
 
 function ResultLoading() {
-  return <div className="mt-gutter-xl space-y-gutter-md" aria-label="Calculating financial feasibility"><div className="h-28 animate-pulse rounded-xl bg-light-surface-container-low" /><div className="grid grid-cols-2 gap-gutter-md">{[1, 2, 3, 4].map((item) => <div key={item} className="h-24 animate-pulse rounded-lg bg-light-surface-container-low" />)}</div><div className="h-80 animate-pulse rounded-xl bg-light-surface-container-low" /></div>
+  return <div className="mt-gutter-xl space-y-gutter-md" aria-label="Calculating Business Twin simulation"><div className="h-28 animate-pulse rounded-xl bg-light-surface-container-low" /><div className="grid grid-cols-2 gap-gutter-md">{[1, 2, 3, 4].map((item) => <div key={item} className="h-24 animate-pulse rounded-lg bg-light-surface-container-low" />)}</div><div className="h-80 animate-pulse rounded-xl bg-light-surface-container-low" /></div>
 }
 
 function TextField({ label, id, value, onChange }) {

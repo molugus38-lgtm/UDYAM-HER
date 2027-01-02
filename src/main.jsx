@@ -10,6 +10,9 @@ import '@fontsource/raleway/latin-700.css'
 import '@fontsource/spline-sans-mono/latin-500.css'
 import '@fontsource/spline-sans-mono/latin-600.css'
 import App from './App.jsx'
+import { LanguageProvider } from './i18n.jsx'
 import './index.css'
 
-ReactDOM.createRoot(document.getElementById('root')).render(<App />)
+ReactDOM.createRoot(document.getElementById('root')).render(
+  <LanguageProvider><App /></LanguageProvider>,
+)

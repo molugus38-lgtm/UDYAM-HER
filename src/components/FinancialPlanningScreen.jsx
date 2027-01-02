@@ -5,6 +5,7 @@ import { api } from '../api'
 import { buildProjections, DEFAULT_PROJECTION, PROJECTION_SCENARIOS } from '../../shared/projections.js'
 import { cx, formatCompactINR, formatINR } from '../utils'
 import { Logo } from './UI'
+import { LanguageSelector } from '../i18n'
 
 function projectionFromSeed(seed) {
   if (!seed) return { ...DEFAULT_PROJECTION }
@@ -116,6 +117,7 @@ export default function FinancialPlanningScreen({ seed = null, user = null, onBa
         <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-gutter-md px-gutter-md md:px-gutter-xl">
           <Logo />
           <div className="flex items-center gap-gutter-sm">
+            <LanguageSelector className="max-w-24" />
             <button type="button" onClick={onBack} className="inline-flex items-center gap-2 rounded-full px-3 py-2 font-body text-label-lg text-light-primary transition hover:bg-light-primary-container"><ArrowLeft className="h-4 w-4" />Back to website</button>
             {user && <button type="button" onClick={onLogout} className="hidden rounded-full border border-light-outline-variant px-4 py-2 font-body text-label-lg text-light-primary transition hover:bg-light-primary-container sm:inline-flex">Sign out</button>}
           </div>

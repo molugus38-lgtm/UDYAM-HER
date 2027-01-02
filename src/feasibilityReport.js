@@ -49,7 +49,7 @@ export function buildFeasibilityReportHtml(result) {
     `<strong>${escapeHtml(suggestion.title)}</strong><br><span class="muted">${escapeHtml(suggestion.description)}</span>`,
     money(suggestion.monthlySavings), money(suggestion.annualSavings), money(suggestion.revisedMonthlyProfit),
   ])
-  const generated = result.generatedAt ? new Date(result.generatedAt).toLocaleString('en-IN') : 'Financial feasibility review'
+  const generated = result.generatedAt ? new Date(result.generatedAt).toLocaleString('en-IN') : 'Business Twin review'
   const guidance = result.analysis.guidance || {
     source: 'deterministic-fallback',
     status: 'not_requested',
@@ -60,11 +60,11 @@ export function buildFeasibilityReportHtml(result) {
     : 'Deterministic rule-based fallback'
 
   return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(input.name)} · UDYAM HER Financial Feasibility Report</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(input.name)} · UDYAM HER Business Twin Report</title>
 <style>
   :root{color-scheme:light}body{margin:0;background:#faf5f0;color:#21191f;font:14px/1.55 Raleway,Arial,sans-serif}main{max-width:1100px;margin:auto;padding:36px 24px}header{background:#521b41;color:#fff;padding:28px;border-radius:20px}header h1{font:28px Georgia,serif;margin:8px 0}header p{margin:4px 0;color:#f7edff}.brand{font-weight:700;letter-spacing:.08em}.meta{color:#50434a;margin:20px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:18px 0}.card,.panel{background:#fff;border:1px solid #d4c2ca;border-radius:14px;padding:18px}.card span,.muted{color:#50434a}.card strong{display:block;font-size:20px;color:#521b41;margin-top:5px}h2{font:22px Georgia,serif;color:#521b41;margin:28px 0 12px}h3{font-size:16px;margin:0 0 8px}.panel{margin:14px 0}table{border-collapse:collapse;width:100%;margin-top:10px}th,td{text-align:left;padding:9px 8px;border-bottom:1px solid #e6e2dd;vertical-align:top}th{background:#f5f0eb;color:#50434a;font-size:12px}.num{white-space:nowrap}.severity{display:inline-block;border-radius:20px;background:#ffedf0;color:#930009;padding:2px 8px;font-size:11px;text-transform:uppercase}ul{padding-left:20px}li{margin:9px 0}.note{border-left:4px solid #9f4031;background:#ffedf0;padding:14px;border-radius:6px}.footer{margin-top:28px;color:#50434a;font-size:12px}@media print{body{background:#fff}main{max-width:none;padding:0}header{border-radius:0}.panel,.card{break-inside:avoid}button{display:none}}@media(max-width:600px){main{padding:18px 12px}header{padding:20px}table{font-size:12px}th,td{padding:7px 4px}}
 </style></head><body><main>
-<header><div class="brand">UDYAM HER</div><h1>AI Financial Feasibility Report</h1><p>${escapeHtml(input.name)}</p><p>${escapeHtml(input.category)} · ${escapeHtml(input.city)}${input.targetCustomer ? ` · For ${escapeHtml(input.targetCustomer)}` : ''}</p></header>
+<header><div class="brand">UDYAM HER</div><h1>Business Twin Simulation &amp; Testing Report</h1><p>${escapeHtml(input.name)}</p><p>${escapeHtml(input.category)} · ${escapeHtml(input.city)}${input.targetCustomer ? ` · For ${escapeHtml(input.targetCustomer)}` : ''}</p></header>
 <p class="meta">Generated ${escapeHtml(generated)} · Educational estimate in Indian rupees</p>
 <div class="grid"><div class="card"><span>Initial investment</span><strong>${money(result.initialInvestment)}</strong></div><div class="card"><span>Expected month-one profit/loss</span><strong>${money(firstMonth.profitLoss)}</strong></div><div class="card"><span>Expected 12-month ROI</span><strong>${percent(expected.roi)}</strong></div><div class="card"><span>Investment recovery</span><strong>${recovery(expected)}</strong></div></div>
 <section class="panel"><h2>1. Initial investment estimation</h2><table><tbody>${rows(investmentRows)}</tbody></table><p class="muted">Existing idea capital is preloaded as working capital. Add one-time setup costs to refine the estimate.</p></section>

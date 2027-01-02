@@ -7,12 +7,14 @@ import helmet from 'helmet'
 import { rateLimit } from 'express-rate-limit'
 import { createAuthRouter, createSessionMiddleware, isAdminUser, ownedIdea, ownedIdeas, resolveAdminCredentials } from './auth.js'
 import { MARKET_INSIGHTS, SAMPLE_IDEAS } from './data.js'
-import { serializeIdea } from './db.js'
+import { serializeIdea, workspaceLaunchPlan } from './db.js'
+import { DEFAULT_LAUNCH_PLAN, progressFor } from '../shared/growth.js'
+import { generateValidationChat } from './validationChat.js'
 import { buildProjections } from './projections.js'
 import { buildFeasibility } from './feasibility.js'
 import { generateAiGuidance } from './aiGuidance.js'
 import { buildValidation, calculateFinancial } from './validation.js'
-import { checklistSchema, feasibilitySchema, financialSchema, newsletterSchema, parseBody, projectionSchema, validationInputSchema } from './schemas.js'
+import { checklistSchema, feasibilitySchema, financialSchema, launchPlanSchema, newsletterSchema, parseBody, projectionSchema, validationChatSchema, validationInputSchema } from './schemas.js'
 
 const jsonBody = (res, status, payload) => res.status(status).json(payload)
 
@@ -41,7 +43,7 @@ function ideaValues(idea, id, req, report, checklist) {
   ]
 }
 
-export function createApp({ db, staticDir = resolve('dist'), production = process.env.NODE_ENV === 'production', adminCredentials } = {}) {
+export function createApp({ db, staticDir = resolve('dist'), production = process.env.NODE_ENV === 'production', adminCredentials, aiEnv = process.env } = {}) {
   if (!db) throw new Error('A database instance is required')
   const resolvedAdminCredentials = adminCredentials === undefined ? resolveAdminCredentials(process.env, production) : adminCredentials
   const app = express()
@@ -74,7 +76,7 @@ export function createApp({ db, staticDir = resolve('dist'), production = proces
   app.use('/api', originGuard)
   const sessionMiddleware = createSessionMiddleware(db)
   app.use('/api', (req, res, next) => {
-    const needsSession = req.path.startsWith('/auth/') || req.path.startsWith('/ideas') || req.path.startsWith('/admin') || (req.method === 'POST' && req.path === '/validations')
+    const needsSession = req.path.startsWith('/auth/') || req.path.startsWith('/ideas') || req.path.startsWith('/admin') || req.path.startsWith('/launch-tracker') || (req.method === 'POST' && req.path === '/validations')
     return needsSession ? sessionMiddleware(req, res, next) : next()
   })
 
@@ -105,6 +107,13 @@ export function createApp({ db, staticDir = resolve('dist'), production = proces
     standardHeaders: 'draft-8',
     legacyHeaders: false,
     message: { message: 'Too many subscription attempts. Please try again later.' },
+  })
+  const chatLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 30,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: { message: 'Too many chat requests. Please try again later.' },
   })
 
   app.use('/api/auth', authLimiter, createAuthRouter(db, { credentials: resolvedAdminCredentials }))
@@ -165,6 +174,39 @@ export function createApp({ db, staticDir = resolve('dist'), production = proces
     try {
       const analysis = await generateAiGuidance(result, { requestGuidance: generateGuidance })
       res.json({ result: { ...result, analysis, generatedAt: new Date().toISOString() } })
+    } catch (caught) {
+      next(caught)
+    }
+  })
+
+  app.get('/api/launch-tracker', (req, res) => {
+    const row = workspaceLaunchPlan(db, req)
+    const plan = row ? JSON.parse(row.plan_json) : DEFAULT_LAUNCH_PLAN
+    res.json({ plan, progress: progressFor(plan), persisted: Boolean(row) })
+  })
+
+  app.put('/api/launch-tracker', (req, res) => {
+    const { data, error } = parseBody(launchPlanSchema, req.body?.plan ?? req.body)
+    if (error) return res.status(400).json(error)
+    const existing = workspaceLaunchPlan(db, req)
+    const now = new Date().toISOString()
+    if (existing) {
+      db.prepare('UPDATE launch_plans SET plan_json = ?, updated_at = ? WHERE id = ?')
+        .run(JSON.stringify(data), now, existing.id)
+    } else {
+      db.prepare(`INSERT INTO launch_plans (id, user_id, session_id, plan_json, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?)`)
+        .run(randomUUID(), req.user?.id || null, req.session.id, JSON.stringify(data), now, now)
+    }
+    res.json({ plan: data, progress: progressFor(data), persisted: true })
+  })
+
+  app.post('/api/validation/chat', chatLimiter, async (req, res, next) => {
+    const { data, error } = parseBody(validationChatSchema, req.body)
+    if (error) return res.status(400).json(error)
+    try {
+      const response = await generateValidationChat(data.question, data.context, { language: data.language, env: aiEnv })
+      res.json(response)
     } catch (caught) {
       next(caught)
     }

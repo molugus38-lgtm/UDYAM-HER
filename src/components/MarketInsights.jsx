@@ -4,6 +4,8 @@ import { CITIES, MARKET_INSIGHTS } from '../data'
 import { sectorForCategory } from '../personalization'
 import { cx } from '../utils'
 import { Icon } from './UI'
+import { AdvertisingTool, ConnectionsTool, LaunchTrackerTool, OpportunitiesTool } from './MarketTools'
+import { useI18n } from '../i18n'
 
 const filters = [
   { id: 'all', label: 'All Sectors' },
@@ -22,6 +24,8 @@ const tone = {
 }
 
 export default function MarketInsights({ hidden = false, idea = null, onSimulate }) {
+  const { t } = useI18n()
+  const [activeTool, setActiveTool] = useState('insights')
   const [sector, setSector] = useState('all')
   const [city, setCity] = useState('all')
   const [insights, setInsights] = useState(MARKET_INSIGHTS)
@@ -48,12 +52,17 @@ export default function MarketInsights({ hidden = false, idea = null, onSimulate
     <section id="market-insights" role="tabpanel" aria-labelledby="tab-market-insights" tabIndex={0} hidden={hidden} className="reveal-section border-y border-light-outline-variant bg-light-primary-container py-16 md:py-20">
       <div className="mx-auto max-w-7xl px-gutter-md md:px-gutter-xl">
         <div className="mb-gutter-xl flex flex-col justify-between gap-gutter-md lg:flex-row lg:items-end">
-          <div className="max-w-3xl"><span className="font-body text-label-sm uppercase tracking-wider text-light-primary">Market Insights</span><h2 className="mt-gutter-xs text-balance font-headline text-headline-lg-mobile text-light-on-primary-container md:text-headline-lg">Where women-led demand is growing—and what to test next.</h2><p className="mt-gutter-sm font-body text-body-lg text-light-on-primary-container">Explore directional signals by sector and city, then use your current idea to focus the market lens and carry the right assumptions into your financial plan.</p></div>
-          <div className="flex flex-wrap items-center gap-gutter-xs" role="group" aria-label="Filter market insights by sector">
+          <div className="max-w-3xl"><span className="font-body text-label-sm uppercase tracking-wider text-light-primary">{t('market.insights', 'Market Insights')}</span><h2 className="mt-gutter-xs text-balance font-headline text-headline-lg-mobile text-light-on-primary-container md:text-headline-lg">{t('market.subtitle', 'Where women-led demand is growing—and what to test next.')}</h2><p className="mt-gutter-sm font-body text-body-lg text-light-on-primary-container">Explore directional signals by sector and city, then use your current idea to focus the market lens and carry the right assumptions into your financial plan.</p></div>
+          <div hidden={activeTool !== 'insights'} className="flex flex-wrap items-center gap-gutter-xs" role="group" aria-label="Filter market insights by sector">
             {filters.map((filter) => <button key={filter.id} type="button" data-sector={filter.id} aria-pressed={sector === filter.id} onClick={() => setSector(filter.id)} className={cx('rounded-full px-4 py-2 font-body text-label-lg transition-colors', sector === filter.id ? 'bg-light-primary text-light-on-primary' : 'border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:border-light-primary')}>{filter.label}</button>)}
           </div>
         </div>
 
+        <nav aria-label="Market subsections" className="mb-gutter-xl flex flex-wrap gap-2 rounded-xl border border-light-outline-variant bg-light-surface-container-lowest p-2">
+          {[['insights', 'market.insights', 'Market Insights'], ['advertising', 'market.advertising', 'Advertising'], ['connections', 'market.connections', 'Connections'], ['opportunities', 'market.opportunities', 'Opportunities'], ['launchTracker', 'market.launchTracker', 'Launch Tracker']].map(([id, key, fallback]) => <button key={id} type="button" data-market-subsection={id} aria-pressed={activeTool === id} onClick={() => setActiveTool(id)} className={cx('rounded-full px-4 py-2 font-body text-label-lg transition-colors', activeTool === id ? 'bg-light-primary text-light-on-primary' : 'border border-light-outline-variant text-light-primary hover:bg-light-primary-container')}>{t(key, fallback)}</button>)}
+        </nav>
+
+        <div hidden={activeTool !== 'insights'}>
         <div id="market-personalization" className="mb-gutter-xl rounded-xl border border-light-outline-variant bg-light-surface-container-lowest p-gutter-lg text-light-on-surface">
           <div className="flex flex-col justify-between gap-gutter-md lg:flex-row lg:items-center">
             <div className="max-w-2xl"><span className="font-body text-label-sm uppercase tracking-wider text-light-primary">Your market lens</span><h3 className="mt-1 font-headline text-title-md">{idea ? idea.name : 'Choose a city to focus the signals'}</h3><p className="mt-1 font-body text-body-md text-light-on-surface-variant">{idea ? `${idea.category} · ${idea.city}${idea.targetCustomer ? ` · For ${idea.targetCustomer}` : ''}` : 'Your current idea will appear here when you select one in the Validation Lab.'}</p></div>
@@ -94,6 +103,11 @@ export default function MarketInsights({ hidden = false, idea = null, onSimulate
         </div>
         {visibleInsights.length === 0 && !loading && <div className="rounded-md bg-light-surface-container-lowest p-6 text-center"><p className="font-body text-body-md text-light-on-surface-variant">No signals match that city and sector combination yet.</p><button type="button" onClick={clearFilters} className="mt-gutter-md rounded-full bg-light-primary px-gutter-lg py-2 font-body text-label-lg text-light-on-primary">Show all signals</button></div>}
         <p className="mt-gutter-lg font-body text-label-sm text-light-on-surface-variant">These are directional demo benchmarks, not live market research or a guarantee of demand. Validate your own customer evidence before investing.</p>
+        </div>
+        <div hidden={activeTool !== 'advertising'}><AdvertisingTool /></div>
+        <div hidden={activeTool !== 'connections'}><ConnectionsTool /></div>
+        <div hidden={activeTool !== 'opportunities'}><OpportunitiesTool /></div>
+        <div hidden={activeTool !== 'launchTracker'}><LaunchTrackerTool /></div>
       </div>
     </section>
   )

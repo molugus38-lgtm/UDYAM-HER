@@ -158,6 +158,55 @@ function mergeProviderGuidance(result, providerGuidance) {
 }
 
 /**
+ * Shared provider transport for financial guidance and Validation chat. The
+ * secret stays in this server-only module; callers receive only parsed payloads
+ * or a safe fallback status.
+ */
+export async function requestAiCompletion({
+  config,
+  messages,
+  fetchImpl = globalThis.fetch,
+  timeoutMs = 15000,
+  maxTokens = 1200,
+  temperature = 0.2,
+  extras = {},
+} = {}) {
+  if (typeof fetchImpl !== 'function') return { error: 'provider_error' }
+  const endpoint = config.baseUrl.endsWith('/chat/completions')
+    ? config.baseUrl
+    : `${config.baseUrl}/chat/completions`
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    const response = await fetchImpl(endpoint, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${config.apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: config.model,
+        messages,
+        temperature,
+        max_tokens: maxTokens,
+        ...extras,
+      }),
+      signal: controller.signal,
+    })
+    if (!response?.ok) return { error: 'provider_error' }
+    try {
+      return { payload: await response.json() }
+    } catch {
+      return { error: 'invalid_response' }
+    }
+  } catch {
+    return { error: 'provider_error' }
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/**
  * Generate narrative guidance without ever allowing the provider to alter the
  * financial arithmetic. Provider/configuration failures return a visible,
  * deterministic fallback rather than breaking the feasibility workflow.
@@ -176,42 +225,21 @@ export async function generateAiGuidance(result, {
   }
   if (typeof fetchImpl !== 'function') return fallbackAnalysis(result, 'provider_error', config)
 
-  const endpoint = config.baseUrl.endsWith('/chat/completions')
-    ? config.baseUrl
-    : `${config.baseUrl}/chat/completions`
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), timeoutMs)
-  let response
-  try {
-    response = await fetchImpl(endpoint, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${config.apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model: config.model,
-        messages: [
-          { role: 'system', content: SYSTEM_PROMPT },
-          { role: 'user', content: JSON.stringify(guidanceContext(result)) },
-        ],
-        response_format: { type: 'json_object' },
-        temperature: 0.2,
-        max_tokens: 1200,
-      }),
-      signal: controller.signal,
-    })
-  } catch {
-    return fallbackAnalysis(result, 'provider_error', config)
-  } finally {
-    clearTimeout(timer)
-  }
-
-  if (!response?.ok) return fallbackAnalysis(result, 'provider_error', config)
+  const providerResult = await requestAiCompletion({
+    config,
+    fetchImpl,
+    timeoutMs,
+    maxTokens: 1200,
+    messages: [
+      { role: 'system', content: SYSTEM_PROMPT },
+      { role: 'user', content: JSON.stringify(guidanceContext(result)) },
+    ],
+    extras: { response_format: { type: 'json_object' } },
+  })
+  if (providerResult.error) return fallbackAnalysis(result, providerResult.error, config)
 
   try {
-    const payload = await response.json()
-    const providerGuidance = parseProviderJson(payload?.choices?.[0]?.message?.content)
+    const providerGuidance = parseProviderJson(providerResult.payload?.choices?.[0]?.message?.content)
     const analysis = mergeProviderGuidance(result, providerGuidance)
     return {
       ...analysis,

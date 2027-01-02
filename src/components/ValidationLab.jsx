@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { motion } from 'framer-motion'
 import { Icon } from './UI'
 import { cx } from '../utils'
+import ValidationChat from './ValidationChat'
 
 const verdictClass = (verdict) => {
   if (verdict === 'Ready to Pilot' || verdict === 'High Confidence') return 'bg-success-container text-on-success-container'
@@ -89,6 +90,7 @@ export default function ValidationLab({ samples, activeIdea, onSelect, onToggleC
           </motion.div>
         )}
       </div>
+      <ValidationChat idea={idea} />
       {idea && !idea.isSample && report?.methodology && <p className="mt-4 font-body text-label-sm leading-5 text-light-on-surface-variant">{report.methodology}</p>}
       {onRetry && error && <button type="button" onClick={onRetry} className="sr-only">Reload validation scenarios</button>}
     </section>

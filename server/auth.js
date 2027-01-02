@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { Router } from 'express'
 import bcrypt from 'bcryptjs'
 import { loginSchema, parseBody, registerSchema } from './schemas.js'
+import { claimGuestLaunchPlan } from './db.js'
 
 export const SESSION_COOKIE = 'udyam_session'
 export const DEMO_ADMIN_EMAIL = 'admin@udyamher.in'
@@ -129,6 +130,7 @@ export function createAuthRouter(db, { credentials = resolveAdminCredentials() }
           .run(user.id, user.name, user.email, passwordHash, 'founder', user.created_at)
         // A guest workspace belongs to the account after registration.
         db.prepare('UPDATE ideas SET user_id = ? WHERE session_id = ? AND user_id IS NULL').run(user.id, req.session.id)
+        claimGuestLaunchPlan(db, req.session.id, user.id)
       })()
       rotateSession(req, res, db, user.id)
       res.status(201).json({ user: publicUser(user) })
@@ -145,6 +147,7 @@ export function createAuthRouter(db, { credentials = resolveAdminCredentials() }
       const valid = user ? await bcrypt.compare(data.password, user.password_hash) : false
       if (!valid) return res.status(401).json({ message: 'Email or password is incorrect.' })
       db.prepare('UPDATE ideas SET user_id = ? WHERE session_id = ? AND user_id IS NULL').run(user.id, req.session.id)
+      claimGuestLaunchPlan(db, req.session.id, user.id)
       rotateSession(req, res, db, user.id, data.remember)
       res.json({ user: publicUser(user) })
     } catch (error) {
@@ -162,6 +165,7 @@ export function createAuthRouter(db, { credentials = resolveAdminCredentials() }
         return res.status(401).json({ message: 'Admin email or password is incorrect, or this account is not configured as an administrator.' })
       }
       db.prepare('UPDATE ideas SET user_id = ? WHERE session_id = ? AND user_id IS NULL').run(user.id, req.session.id)
+      claimGuestLaunchPlan(db, req.session.id, user.id)
       rotateSession(req, res, db, user.id, data.remember)
       res.json({ user: publicUser(user) })
     } catch (error) {

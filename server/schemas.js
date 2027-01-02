@@ -87,6 +87,37 @@ export const checklistSchema = z.object({
   })).max(30),
 })
 
+const planItem = (maxTitle = 200) => z.object({
+  id: z.string().trim().min(1).max(80),
+  title: z.string().trim().min(1).max(maxTitle),
+  completed: z.boolean(),
+})
+
+export const launchPlanSchema = z.object({
+  title: z.string().trim().min(1).max(120),
+  tasks: z.array(planItem()).max(100),
+  milestones: z.array(planItem().extend({
+    date: z.string().trim().max(10).refine((value) => value === '' || /^\d{4}-\d{2}-\d{2}$/.test(value), { message: 'Use a valid date or leave it blank' }).optional().default(''),
+  })).max(50),
+})
+
+export const validationChatSchema = z.object({
+  question: z.string().trim().min(1).max(500),
+  language: z.enum(['en', 'hi', 'te', 'ta']).optional().default('en'),
+  context: z.object({
+    name: z.string().trim().max(80).optional().default(''),
+    category: z.string().trim().max(80).optional().default(''),
+    city: z.string().trim().max(80).optional().default(''),
+    score: z.coerce.number().min(0).max(100).optional().default(0),
+    demand: z.coerce.number().min(0).max(100).optional().default(0),
+    margin: z.coerce.number().min(0).max(100).optional().default(0),
+    verdict: z.string().trim().max(80).optional().default(''),
+    breakeven: z.string().trim().max(80).optional().default(''),
+    recommendation: z.string().trim().max(1000).optional().default(''),
+    compliance: z.array(z.string().trim().max(200)).max(10).optional().default([]),
+  }).optional().default({}),
+})
+
 export function parseBody(schema, body) {
   const result = schema.safeParse(body)
   if (result.success) return { data: result.data }

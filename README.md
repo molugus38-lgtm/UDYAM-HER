@@ -11,11 +11,15 @@ UDYAM HER is a complete frontend + backend business-validation platform for wome
 - Role-based admin login and a protected platform overview
 - Hero with quick idea intake and local imagery
 - About, How It Works, and Key Features sections
-- Interactive Validation Lab with three sample scenarios
-- Market Insights with API-backed sector filters
+- Interactive Validation Lab with three sample scenarios and an AI chat with labeled deterministic fallback guidance
+- English, Hindi, Telugu, and Tamil interface selection with a saved language preference
+- Market Insights with API-backed sector filters plus Market subsections for Advertising, Connections, Opportunities, and Launch Tracker
+- Clearly labeled local demo directories for influencer/brand collaborations, government/funding contacts, partners, equipment suppliers, and skill-based employment; verified-provider integration contract included
+- Persistent Launch Tracker for business tasks, milestones, dates, and progress
+- Business Twin simulation and testing workspace for validating inputs, modifying assumptions, comparing scenarios, and saving a decision
 - Financial break-even planner with live sliders
 - Dedicated Financial Planning & Projections screen with scenarios, 6–24 month cash-flow charts, monthly tables, and CSV export
-- Unified Financial Feasibility section with one navigation item and five subsections: Financial Inputs, Financial Dashboard, AI Financial Assistant, Scenario Comparison, and Download Report. A single form and backend feasibility result feed investment estimates, monthly P&L, break-even, ROI/payback, interactive charts, provider-generated risk/cost narratives with a labeled deterministic fallback, and HTML/CSV downloads
+- Unified Business Twin section with one navigation item and subsections for Financial Inputs, Financial Dashboard, AI Financial Assistant, Scenario Comparison, Download Report, and a saved founder decision. A single form and backend feasibility result feed investment estimates, monthly P&L, break-even, ROI/payback, interactive charts, provider-generated risk/cost narratives with a labeled deterministic fallback, and HTML/CSV downloads
 - Founder Feedback and Success Stories
 - Footer newsletter subscription and legal dialogs
 - Guest/account idea workspaces, editing, deletion, and persistent checklists
@@ -26,13 +30,15 @@ UDYAM HER is a complete frontend + backend business-validation platform for wome
 - Secure, hashed, httpOnly cookie sessions
 - Registration, founder/admin login, logout, and current-user endpoints
 - Role-based administrator overview with founder, idea, and subscriber metrics
-- Guest workspaces that become account-owned after registration or login
+- Guest workspaces that become account-owned after registration or login, including isolated Launch Tracker plans
 - Idea creation, listing, detail, editing, checklist updates, and deletion
+- Launch Tracker read/write API with validated tasks, milestones, dates, and progress
+- Validation chat API using the existing OpenAI-compatible provider configuration, with deterministic localized fallback guidance
 - Deterministic validation scoring with category/city benchmarks and financial outputs
 - Financial simulation API, including loss-making scenarios
 - Multi-month projection API with growth, inflation, break-even, and cash-position calculations
 - Deterministic feasibility API with itemized investment, monthly revenue/expenses, profit/loss, operating break-even, 12-month ROI and payback, conservative/expected/optimistic scenarios, risk analysis, and quantified cost suggestions
-- Optional OpenAI-compatible narrative provider; provider output can revise risk and cost text only, while all financial values and savings remain backend-calculated
+- Optional OpenAI-compatible narrative provider; provider output can revise risk and cost text only, while all financial values and savings remain backend-calculated. Validation chat uses the same provider settings and never requires a provider to return useful fallback guidance
 - Market insight filtering and idempotent newsletter subscriptions
 - Zod request validation, rate limits, Helmet headers, ownership checks, and production origin checks
 
@@ -105,7 +111,7 @@ The repository includes `vercel.json` for the Vite build and `api/index.js` as a
 2. Set `NODE_ENV=production`, `COOKIE_SECURE=true`, and `TRUST_PROXY=true` in the Vercel project environment. The serverless handler defaults `DATABASE_PATH` to `/tmp/udyam-her-vercel.db`.
 3. Optionally set production `ADMIN_EMAIL` and `ADMIN_PASSWORD` in Vercel; no administrator credentials are committed to the repository.
 4. For AI-generated risk and cost narratives, configure `AI_PROVIDER=openai-compatible`, `AI_MODEL`, and a secret `AI_API_KEY` in Vercel. `AI_BASE_URL` defaults to `https://api.openai.com/v1`; set it for a compatible gateway. `OPENAI_API_KEY` and `OPENAI_MODEL` are accepted aliases. Do not commit or paste the key into the repository. If configuration is missing or the provider fails, the UI and downloaded report clearly show deterministic rule-based fallback guidance.
-5. Verify `/api/health`, the home page, registration/login, idea creation, financial planning, and the unified Financial Feasibility section on the deployed URL.
+5. Verify `/api/health`, the home page, registration/login, idea creation, financial planning, and the unified Business Twin section on the deployed URL.
 
 **Persistence note:** Vercel serverless `/tmp` storage is ephemeral and is not shared reliably between function instances. SQLite data can therefore disappear after cold starts or redeployments. The included Vercel deployment is suitable for a demo or evaluation; durable multi-instance production data requires a managed database or a persistent Node host such as the included Render configuration. The optional `server/vercel-proxy.js` utility remains available for deployments that use an external persistent backend.
 
@@ -155,9 +161,17 @@ cp .env.example .env
 | GET | `/api/admin/overview` | Protected platform metrics and recent validations |
 | POST | `/api/financial/simulate` | Calculate surplus, buffer, and break-even |
 | POST | `/api/financial/projections` | Calculate 6–24 month cash-flow projections |
-| POST | `/api/financial/feasibility` | Calculate the complete feasibility review; optional `generateGuidance: true` requests AI narrative and returns downloadable-report data |
+| POST | `/api/financial/feasibility` | Calculate the complete Business Twin review; optional `generateGuidance: true` requests AI narrative and returns downloadable-report data |
+| GET / PUT | `/api/launch-tracker` | Read or save the current guest/account Launch Tracker plan and progress |
+| POST | `/api/validation/chat` | Ask a Validation question; returns AI output or clearly labeled deterministic fallback guidance |
 | GET | `/api/market-insights?sector=all` | Market cards; also supports `d2c` and `services` |
 | POST | `/api/newsletter/subscribe` | Subscribe to the founder brief |
+
+## Growth directories and verified integrations
+
+Advertising, Connections, and Opportunities currently use clearly labeled local demo records in `shared/growth.js`. They contain no real contact details and are marked `unverified-demo`; collaboration briefs, shortlists, and introduction requests are saved only in the browser and do not send outreach. `VERIFIED_INTEGRATION_CONTRACT` defines the future provider boundary: a verified adapter must normalize records to the same shape, require `verificationStatus: 'verified'`, and resolve contact details only after verification. This keeps the UI design ready for a verified external directory without presenting demo listings as real people or organizations.
+
+The interface supports `en`, `hi`, `te`, and `ta`; the selected language is saved in the browser. Launch Tracker data is stored in SQLite per guest/account workspace; browser storage is used only for local demo briefs, shortlists, and decisions.
 
 ## Validation inputs
 
@@ -180,4 +194,4 @@ npm run build
 npm audit
 ```
 
-The API test suite covers public endpoints, guest CRUD, checklist persistence, cross-session ownership isolation, registration/login ownership, role-protected admin access, financial profit/loss calculations, multi-month projections, feasibility scenarios/ROI/payback, AI-provider success and fallback behavior, report generation, newsletter idempotency, and validation errors. AI providers can revise qualitative risk and cost narratives only; all arithmetic and quantified savings are performed by the backend. The downloaded HTML report can be printed or saved as PDF.
+The API test suite covers public endpoints, guest CRUD, checklist persistence, cross-session ownership isolation, registration/login ownership, Launch Tracker persistence and account claiming, Validation chat provider/fallback behavior, role-protected admin access, financial profit/loss calculations, multi-month projections, Business Twin scenarios/ROI/payback, AI-provider success and fallback behavior, report generation, newsletter idempotency, and validation errors. AI providers can revise qualitative risk and cost narratives only; all arithmetic and quantified savings are performed by the backend. The downloaded HTML report can be printed or saved as PDF.

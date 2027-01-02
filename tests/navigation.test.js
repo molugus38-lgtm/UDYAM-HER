@@ -4,7 +4,7 @@ import { SECTION_TABS, normalizeSection, sectionFromHash } from '../src/sectionN
 
 test('financial modules have one navigation item and legacy hashes resolve to it', () => {
   const financeTabs = SECTION_TABS.filter(([id]) => ['financial-feasibility', 'financial-planning', 'ai-assistant'].includes(id))
-  assert.deepEqual(financeTabs, [['financial-feasibility', 'Financial Feasibility']])
+  assert.deepEqual(financeTabs, [['financial-feasibility', 'Business Twin']])
   assert.equal(normalizeSection('financial-planning'), 'financial-feasibility')
   assert.equal(normalizeSection('ai-assistant'), 'financial-feasibility')
   assert.equal(sectionFromHash('#financial-planning'), 'financial-feasibility')

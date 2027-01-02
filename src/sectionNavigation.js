@@ -5,7 +5,7 @@ export const SECTION_TABS = [
   ['features', 'Features'],
   ['dashboard', 'Validation'],
   ['market-insights', 'Market'],
-  ['financial-feasibility', 'Financial Feasibility'],
+  ['financial-feasibility', 'Business Twin'],
   ['feedback', 'Feedback'],
   ['stories', 'Stories'],
 ]
@@ -13,7 +13,7 @@ export const SECTION_TABS = [
 export const SECTION_IDS = SECTION_TABS.map(([id]) => id)
 
 // Existing bookmarks and simulation links keep working, but there is only one
-// Financial Feasibility navigation item and one shared financial workspace.
+// Business Twin navigation item and one shared simulation workspace.
 const SECTION_ALIASES = {
   'financial-planning': 'financial-feasibility',
   'ai-assistant': 'financial-feasibility',
